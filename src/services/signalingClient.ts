@@ -1,63 +1,44 @@
-import type { PeerInfo } from '../types/protocol';
+import type { NetworkStatus, PeerInfo, SignalEnvelope } from '../types/protocol';
 
-export interface SignalEnvelope {
-  id: string;
-  fromPeerId: string;
-  toPeerId: string;
-  kind: 'offer' | 'answer' | 'ice' | 'nudge';
-  payload: unknown;
-  createdAt: number;
-}
-
-export interface NetworkStatus {
-  networkId: string;
-  ipFamily: 'ipv4' | 'ipv6' | 'local';
-  isLocalDev: boolean;
-  storageMode: 'kv' | 'memory';
-  connected: boolean;
-  error?: string;
-}
-
-export interface SignalingCallbacks {
-  onPeersChange: (peers: PeerInfo[]) => void;
-  onSignal: (signal: SignalEnvelope) => void;
+export interface SignalingClientCallbacks {
+  onPeersUpdated: (peers: PeerInfo[]) => void;
   onNetworkStatus: (status: NetworkStatus) => void;
+  onSignal: (signal: SignalEnvelope) => void;
 }
 
 export class SignalingClient {
-  private readonly peerId: string;
-  private peerProfile: Omit<PeerInfo, 'lastSeen'>;
+  private peerProfile: PeerInfo;
   private roomCode: string;
-  private callbacks: SignalingCallbacks;
+  private callbacks: SignalingClientCallbacks;
   private timerId: number | null = null;
   private running = false;
   private inFlight = false;
-  private lastSignalAt = 0;
+  private boostUntil = 0;
   private seenIds = new Set<string>();
-  private networkId = '';
-  private ipFamily: 'ipv4' | 'ipv6' | 'local' = 'local';
-  private isLocalDev = false;
-  private storageMode: 'kv' | 'memory' = 'memory';
+  private lastStatus: NetworkStatus = {
+    networkId: '',
+    ipFamily: 'local',
+    isLocalDev: false,
+    hasCustomRoom: false,
+    storageMode: 'memory',
+    connected: false,
+  };
 
   constructor(
-    peerProfile: Omit<PeerInfo, 'lastSeen'>,
+    localPeer: PeerInfo,
     roomCode: string,
-    callbacks: SignalingCallbacks,
+    callbacks: SignalingClientCallbacks,
   ) {
-    this.peerId = peerProfile.peerId;
-    this.peerProfile = peerProfile;
+    this.peerProfile = localPeer;
     this.roomCode = roomCode;
     this.callbacks = callbacks;
   }
 
-  start(): void {
+  async start(): Promise<void> {
     if (this.running) return;
     this.running = true;
-    void this.register().then(() => {
-      this.scheduleNext(this.computeInterval());
-    });
-    document.addEventListener('visibilitychange', this.handleVisibilityChange);
-    window.addEventListener('pagehide', this.handlePageHide);
+    await this.register();
+    this.scheduleNext(this.computeInterval());
   }
 
   stop(): void {
@@ -66,31 +47,36 @@ export class SignalingClient {
       window.clearTimeout(this.timerId);
       this.timerId = null;
     }
-    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
-    window.removeEventListener('pagehide', this.handlePageHide);
     this.sendLeaveBeacon();
   }
 
-  updateProfile(profile: Omit<PeerInfo, 'lastSeen'>, roomCode: string): void {
-    const roomChanged = roomCode !== this.roomCode;
-    this.peerProfile = profile;
-    this.roomCode = roomCode;
-    if (roomChanged) {
-      this.sendLeaveBeacon();
-    }
-    void this.register();
-  }
-
-  triggerImmediatePoll(): void {
-    this.lastSignalAt = Date.now();
+  async refreshNow(): Promise<void> {
     if (!this.running || this.inFlight) return;
     if (this.timerId !== null) {
       window.clearTimeout(this.timerId);
       this.timerId = null;
     }
-    void this.poll().finally(() => {
-      if (this.running) this.scheduleNext(this.computeInterval());
-    });
+    await this.poll();
+    if (this.running) {
+      this.scheduleNext(this.computeInterval());
+    }
+  }
+
+  async updatePeerAndRoom(peer: PeerInfo, roomCode: string): Promise<void> {
+    const roomChanged = roomCode !== this.roomCode;
+    if (roomChanged) {
+      this.sendLeaveBeacon();
+    }
+    this.peerProfile = peer;
+    this.roomCode = roomCode;
+    await this.register();
+  }
+
+  boostPolling(durationMs: number): void {
+    this.boostUntil = Math.max(this.boostUntil, Date.now() + durationMs);
+    if (this.running && !this.inFlight) {
+      void this.refreshNow();
+    }
   }
 
   async sendSignal(
@@ -98,13 +84,13 @@ export class SignalingClient {
     kind: SignalEnvelope['kind'],
     payload: unknown,
   ): Promise<void> {
-    this.lastSignalAt = Date.now();
+    this.boostUntil = Math.max(this.boostUntil, Date.now() + 20_000);
     const res = await fetch('/api/signal', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'signal',
-        peerId: this.peerId,
+        peerId: this.peerProfile.peerId,
         roomCode: this.roomCode,
         toPeerId,
         kind,
@@ -116,22 +102,29 @@ export class SignalingClient {
     }
   }
 
-  private handleVisibilityChange = (): void => {
-    if (!this.running) return;
-    if (document.visibilityState === 'visible') {
-      this.triggerImmediatePoll();
-    }
-  };
+  private computeInterval(): number {
+    if (document.visibilityState === 'hidden') return 8_000;
+    if (Date.now() < this.boostUntil) return 850;
+    return 2_200;
+  }
 
-  private handlePageHide = (): void => {
-    this.sendLeaveBeacon();
-  };
+  private scheduleNext(ms: number): void {
+    if (!this.running) return;
+    if (this.timerId !== null) window.clearTimeout(this.timerId);
+    this.timerId = window.setTimeout(() => {
+      void this.poll().finally(() => {
+        if (this.running) {
+          this.scheduleNext(this.computeInterval());
+        }
+      });
+    }, ms);
+  }
 
   private sendLeaveBeacon(): void {
     try {
       const payload = JSON.stringify({
         action: 'leave',
-        peerId: this.peerId,
+        peerId: this.peerProfile.peerId,
         roomCode: this.roomCode,
       });
       if (navigator.sendBeacon) {
@@ -148,24 +141,8 @@ export class SignalingClient {
         });
       }
     } catch {
-      // Best-effort leave
+      // Best-effort cleanup
     }
-  }
-
-  private computeInterval(): number {
-    if (document.visibilityState === 'hidden') return 8_000;
-    if (Date.now() - this.lastSignalAt < 15_000) return 900;
-    return 2_200;
-  }
-
-  private scheduleNext(ms: number): void {
-    if (!this.running) return;
-    if (this.timerId !== null) window.clearTimeout(this.timerId);
-    this.timerId = window.setTimeout(() => {
-      void this.poll().finally(() => {
-        if (this.running) this.scheduleNext(this.computeInterval());
-      });
-    }, ms);
   }
 
   private async register(): Promise<void> {
@@ -176,7 +153,7 @@ export class SignalingClient {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'register',
-          peerId: this.peerId,
+          peerId: this.peerProfile.peerId,
           roomCode: this.roomCode,
           peer: this.peerProfile,
         }),
@@ -187,36 +164,35 @@ export class SignalingClient {
         networkId: string;
         ipFamily?: 'ipv4' | 'ipv6' | 'local';
         isLocalDev?: boolean;
+        hasCustomRoom?: boolean;
         storageMode?: 'kv' | 'memory';
         peers?: PeerInfo[];
         signals?: SignalEnvelope[];
       };
-      this.networkId = data.networkId;
-      this.ipFamily = data.ipFamily ?? this.ipFamily;
-      this.isLocalDev = Boolean(data.isLocalDev);
-      this.storageMode = data.storageMode ?? this.storageMode;
-      this.callbacks.onNetworkStatus({
-        networkId: this.networkId,
-        ipFamily: this.ipFamily,
-        isLocalDev: this.isLocalDev,
-        storageMode: this.storageMode,
+
+      this.lastStatus = {
+        networkId: data.networkId,
+        ipFamily: data.ipFamily ?? this.lastStatus.ipFamily,
+        isLocalDev: Boolean(data.isLocalDev),
+        hasCustomRoom: Boolean(data.hasCustomRoom),
+        storageMode: data.storageMode ?? this.lastStatus.storageMode,
         connected: true,
-      });
+      };
+      this.callbacks.onNetworkStatus(this.lastStatus);
+
       if (Array.isArray(data.peers)) {
-        this.callbacks.onPeersChange(data.peers);
+        this.callbacks.onPeersUpdated(data.peers);
       }
       if (Array.isArray(data.signals)) {
         this.deliverSignals(data.signals);
       }
     } catch (err) {
-      this.callbacks.onNetworkStatus({
-        networkId: this.networkId,
-        ipFamily: this.ipFamily,
-        isLocalDev: this.isLocalDev,
-        storageMode: this.storageMode,
+      this.lastStatus = {
+        ...this.lastStatus,
         connected: false,
-        error: err instanceof Error ? err.message : 'Network unreachable',
-      });
+        error: err instanceof Error ? err.message : 'Discovery server unreachable',
+      };
+      this.callbacks.onNetworkStatus(this.lastStatus);
     }
   }
 
@@ -229,7 +205,7 @@ export class SignalingClient {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'poll',
-          peerId: this.peerId,
+          peerId: this.peerProfile.peerId,
           roomCode: this.roomCode,
         }),
       });
@@ -238,6 +214,9 @@ export class SignalingClient {
         ok: boolean;
         registered?: boolean;
         networkId: string;
+        ipFamily?: 'ipv4' | 'ipv6' | 'local';
+        isLocalDev?: boolean;
+        hasCustomRoom?: boolean;
         storageMode?: 'kv' | 'memory';
         peers?: PeerInfo[];
         signals?: SignalEnvelope[];
@@ -249,32 +228,30 @@ export class SignalingClient {
         return;
       }
 
-      this.networkId = data.networkId;
-      this.storageMode = data.storageMode ?? this.storageMode;
-      this.callbacks.onNetworkStatus({
-        networkId: this.networkId,
-        ipFamily: this.ipFamily,
-        isLocalDev: this.isLocalDev,
-        storageMode: this.storageMode,
+      this.lastStatus = {
+        networkId: data.networkId,
+        ipFamily: data.ipFamily ?? this.lastStatus.ipFamily,
+        isLocalDev: data.isLocalDev ?? this.lastStatus.isLocalDev,
+        hasCustomRoom: data.hasCustomRoom ?? this.lastStatus.hasCustomRoom,
+        storageMode: data.storageMode ?? this.lastStatus.storageMode,
         connected: true,
-      });
+      };
+      this.callbacks.onNetworkStatus(this.lastStatus);
 
       if (Array.isArray(data.peers)) {
-        this.callbacks.onPeersChange(data.peers);
+        this.callbacks.onPeersUpdated(data.peers);
       }
       if (Array.isArray(data.signals) && data.signals.length > 0) {
-        this.lastSignalAt = Date.now();
+        this.boostUntil = Math.max(this.boostUntil, Date.now() + 18_000);
         this.deliverSignals(data.signals);
       }
     } catch (err) {
-      this.callbacks.onNetworkStatus({
-        networkId: this.networkId,
-        ipFamily: this.ipFamily,
-        isLocalDev: this.isLocalDev,
-        storageMode: this.storageMode,
+      this.lastStatus = {
+        ...this.lastStatus,
         connected: false,
         error: err instanceof Error ? err.message : 'Discovery offline',
-      });
+      };
+      this.callbacks.onNetworkStatus(this.lastStatus);
     } finally {
       this.inFlight = false;
     }
@@ -285,8 +262,8 @@ export class SignalingClient {
       if (this.seenIds.has(sig.id)) continue;
       this.seenIds.add(sig.id);
       if (this.seenIds.size > 500) {
-        const first = this.seenIds.values().next().value;
-        if (first) this.seenIds.delete(first);
+        const oldest = this.seenIds.values().next().value;
+        if (oldest) this.seenIds.delete(oldest);
       }
       this.callbacks.onSignal(sig);
     }

@@ -6,9 +6,9 @@ interface SyncAccessHandle {
   getSize(): number;
 }
 
-interface ExtendedFileHandle extends FileSystemFileHandle {
+type ExtendedFileHandle = Omit<FileSystemFileHandle, 'createSyncAccessHandle'> & {
   createSyncAccessHandle?: () => Promise<SyncAccessHandle>;
-}
+};
 
 type WorkerRequest =
   | {
@@ -120,7 +120,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         });
       }
 
-      respondOk(msg.id);
+      respondOk(msg.id, { opfsName });
       return;
     }
 
@@ -173,7 +173,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       }
 
       activeWriters.delete(msg.key);
-      respondOk(msg.id, { file: typedFile, size: typedFile.size, sha256 });
+      respondOk(msg.id, {
+        file: typedFile,
+        size: typedFile.size,
+        sha256,
+        opfsName: writer.opfsName,
+      });
       return;
     }
 

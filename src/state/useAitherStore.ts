@@ -7,7 +7,7 @@ import {
   saveSettings,
 } from '../services/historyDb';
 import { SignalingClient } from '../services/signalingClient';
-import { getOpfsFile } from '../services/storageManager';
+import { cleanupStaleOpfs, getOpfsFile } from '../services/storageManager';
 import {
   type AcceptOfferOptions,
   type DirectOfferSession,
@@ -141,6 +141,7 @@ export function useAitherStore() {
   // Initial settings, history, and session identity bootstrap
   useEffect(() => {
     let mounted = true;
+    void cleanupStaleOpfs();
     void (async () => {
       const [loadedSettings, loadedHistory, identity] = await Promise.all([
         loadSettings(),

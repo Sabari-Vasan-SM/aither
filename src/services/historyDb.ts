@@ -1,14 +1,5 @@
-import type { HistoryRecord, ThemeMode } from '../types/protocol';
+import type { TransferHistoryEntry, UserSettings } from '../types/protocol';
 import { generateFriendlyAlias } from '../utils/device';
-
-export interface UserSettings {
-  alias: string;
-  theme: ThemeMode;
-  acceptingTransfers: boolean;
-  roomCode: string;
-  strictZeroStun: boolean;
-  autoVerifyHashes: boolean;
-}
 
 const DB_NAME = 'aither-share-db';
 const DB_VERSION = 1;
@@ -23,9 +14,11 @@ export function getDefaultSettings(): UserSettings {
     alias: generateFriendlyAlias(),
     theme: 'system',
     acceptingTransfers: true,
+    requirePin: false,
+    transferPin: '',
     roomCode: '',
-    strictZeroStun: false,
-    autoVerifyHashes: true,
+    icePolicyMode: 'lan-stun-assisted',
+    verifyChecksums: true,
   };
 }
 
@@ -64,10 +57,8 @@ export async function loadSettings(): Promise<UserSettings> {
     if (saved) {
       return { ...defaults, ...saved };
     }
-    // Persist initial generated alias so it remains stable
-    const initial = defaults;
-    await saveSettings(initial);
-    return initial;
+    await saveSettings(defaults);
+    return defaults;
   } catch {
     try {
       const raw = localStorage.getItem(LOCAL_SETTINGS_FALLBACK);
@@ -100,22 +91,24 @@ export async function saveSettings(settings: UserSettings): Promise<void> {
   }
 }
 
-export async function loadHistory(): Promise<HistoryRecord[]> {
+export async function loadHistory(): Promise<TransferHistoryEntry[]> {
   try {
     const db = await openDb();
-    const records = await new Promise<HistoryRecord[]>((resolve, reject) => {
+    const records = await new Promise<TransferHistoryEntry[]>((resolve, reject) => {
       const tx = db.transaction(HISTORY_STORE, 'readonly');
       const req = tx.objectStore(HISTORY_STORE).getAll();
-      req.onsuccess = () => resolve((req.result as HistoryRecord[]) ?? []);
+      req.onsuccess = () => resolve((req.result as TransferHistoryEntry[]) ?? []);
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return records.sort((a, b) => b.startedAt - a.startedAt).slice(0, 100);
+    return records.sort((a, b) => b.startedAt - a.startedAt).slice(0, 60);
   } catch {
     try {
       const raw = localStorage.getItem(LOCAL_HISTORY_FALLBACK);
       if (raw) {
-        return (JSON.parse(raw) as HistoryRecord[]).sort((a, b) => b.startedAt - a.startedAt);
+        return (JSON.parse(raw) as TransferHistoryEntry[]).sort(
+          (a, b) => b.startedAt - a.startedAt,
+        );
       }
     } catch {
       // Ignore
@@ -124,12 +117,12 @@ export async function loadHistory(): Promise<HistoryRecord[]> {
   }
 }
 
-export async function appendHistoryRecord(record: HistoryRecord): Promise<void> {
+export async function saveHistoryEntry(entry: TransferHistoryEntry): Promise<void> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(HISTORY_STORE, 'readwrite');
-      tx.objectStore(HISTORY_STORE).put(record);
+      tx.objectStore(HISTORY_STORE).put(entry);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -137,9 +130,9 @@ export async function appendHistoryRecord(record: HistoryRecord): Promise<void> 
   } catch {
     try {
       const existing = await loadHistory();
-      const updated = [record, ...existing.filter((r) => r.transferId !== record.transferId)].slice(
+      const updated = [entry, ...existing.filter((r) => r.transferId !== entry.transferId)].slice(
         0,
-        100,
+        60,
       );
       localStorage.setItem(LOCAL_HISTORY_FALLBACK, JSON.stringify(updated));
     } catch {
@@ -148,7 +141,7 @@ export async function appendHistoryRecord(record: HistoryRecord): Promise<void> 
   }
 }
 
-export async function clearAllHistory(): Promise<void> {
+export async function clearHistory(): Promise<void> {
   try {
     localStorage.removeItem(LOCAL_HISTORY_FALLBACK);
   } catch {

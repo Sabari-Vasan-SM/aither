@@ -1,0 +1,245 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import {
+  computeNetworkScope,
+  isPrivateOrLocalIp,
+  normalizeIp,
+  normalizeIpv6Prefix64,
+} from '../api/_lib/network';
+import { getSignalStore } from '../api/_lib/store';
+import { GET as networkGet } from '../api/network';
+import { POST as signalPost } from '../api/signal';
+import { decodeDataFrame, encodeDataFrame } from '../src/utils/frameCodec';
+import {
+  deduplicateFilenames,
+  formatBytes,
+  sanitizeFilename,
+  sanitizeMimeType,
+} from '../src/utils/sanitize';
+import { decodeDirectSignalCode, encodeDirectSignalCode } from '../src/utils/sdpQr';
+import { IncrementalSha256 } from '../src/utils/sha256';
+
+describe('Network & IP scoping', () => {
+  it('normalizes IPv4-mapped IPv6 and ports cleanly', () => {
+    expect(normalizeIp('::ffff:192.168.1.24')).toBe('192.168.1.24');
+    expect(normalizeIp('203.0.113.10:54321')).toBe('203.0.113.10');
+    expect(normalizeIp('[2001:db8::1]:443')).toBe('2001:db8::1');
+  });
+
+  it('detects private/local LAN addresses vs public IPs', () => {
+    expect(isPrivateOrLocalIp('192.168.1.42')).toBe(true);
+    expect(isPrivateOrLocalIp('10.0.0.5')).toBe(true);
+    expect(isPrivateOrLocalIp('172.16.8.1')).toBe(true);
+    expect(isPrivateOrLocalIp('127.0.0.1')).toBe(true);
+    expect(isPrivateOrLocalIp('::1')).toBe(true);
+    expect(isPrivateOrLocalIp('fe80::1234')).toBe(true);
+    expect(isPrivateOrLocalIp('8.8.8.8')).toBe(false);
+    expect(isPrivateOrLocalIp('2001:4860:4860::8888')).toBe(false);
+  });
+
+  it('groups IPv6 SLAAC privacy addresses under the same /64 prefix', () => {
+    const devA = normalizeIpv6Prefix64('2405:201:400a:8102:11aa:22bb:33cc:44dd');
+    const devB = normalizeIpv6Prefix64('2405:201:400a:8102:99ff:88ee:77dd:66cc');
+    expect(devA).toBe('2405:0201:400a:8102::/64');
+    expect(devA).toBe(devB);
+  });
+
+  it('computes identical hashed networkIds for same Wi-Fi without exposing raw IP', async () => {
+    const reqA = new Request('https://example.com/api/network', {
+      headers: { 'x-forwarded-for': '203.0.113.77' },
+    });
+    const reqB = new Request('https://example.com/api/network', {
+      headers: { 'x-forwarded-for': '203.0.113.77' },
+    });
+    const reqOther = new Request('https://example.com/api/network', {
+      headers: { 'x-forwarded-for': '198.51.100.12' },
+    });
+
+    const scopeA = await computeNetworkScope(reqA);
+    const scopeB = await computeNetworkScope(reqB);
+    const scopeOther = await computeNetworkScope(reqOther);
+
+    expect(scopeA.networkId).toBe(scopeB.networkId);
+    expect(scopeA.networkId).not.toBe(scopeOther.networkId);
+    expect(scopeA.networkId).not.toContain('203.0.113.77');
+  });
+});
+
+describe('Serverless signaling API handlers', () => {
+  it('registers peers in the same network scope and routes SDP signals', async () => {
+    const headersA = {
+      'content-type': 'application/json',
+      'x-forwarded-for': '198.51.100.44',
+    };
+
+    const netRes = await networkGet(
+      new Request('https://share.example.com/api/network', { headers: headersA }),
+    );
+    const netJson = (await netRes.json()) as { ok: boolean; networkId: string };
+    expect(netJson.ok).toBe(true);
+    expect(netJson.networkId).toHaveLength(32);
+
+    const regA = await signalPost(
+      new Request('https://share.example.com/api/signal', {
+        method: 'POST',
+        headers: headersA,
+        body: JSON.stringify({
+          action: 'register',
+          peerId: 'peer_alpha_1234',
+          peer: {
+            alias: 'Cobalt Falcon',
+            os: 'macOS',
+            browser: 'Chrome',
+            deviceType: 'desktop',
+            publicKeyFingerprint: 'ABCD1234',
+            acceptingTransfers: true,
+            capabilities: { fsAccess: true, opfs: true },
+          },
+        }),
+      }),
+    );
+    expect(regA.status).toBe(200);
+
+    const regB = await signalPost(
+      new Request('https://share.example.com/api/signal', {
+        method: 'POST',
+        headers: headersA,
+        body: JSON.stringify({
+          action: 'register',
+          peerId: 'peer_beta_5678',
+          peer: {
+            alias: 'Amber Fox',
+            os: 'iOS',
+            browser: 'Safari',
+            deviceType: 'mobile',
+            publicKeyFingerprint: 'EFGH5678',
+            acceptingTransfers: true,
+            capabilities: { fsAccess: false, opfs: true },
+          },
+        }),
+      }),
+    );
+    const regBJson = (await regB.json()) as { peers: Array<{ peerId: string; alias: string }> };
+    expect(regBJson.peers.some((p) => p.peerId === 'peer_alpha_1234')).toBe(true);
+
+    const sendSig = await signalPost(
+      new Request('https://share.example.com/api/signal', {
+        method: 'POST',
+        headers: headersA,
+        body: JSON.stringify({
+          action: 'signal',
+          peerId: 'peer_beta_5678',
+          toPeerId: 'peer_alpha_1234',
+          kind: 'offer',
+          payload: { transferId: 'tx1', sdp: 'v=0...' },
+        }),
+      }),
+    );
+    expect(sendSig.status).toBe(200);
+
+    const pollA = await signalPost(
+      new Request('https://share.example.com/api/signal', {
+        method: 'POST',
+        headers: headersA,
+        body: JSON.stringify({
+          action: 'poll',
+          peerId: 'peer_alpha_1234',
+        }),
+      }),
+    );
+    const pollAJson = (await pollA.json()) as {
+      registered: boolean;
+      signals: Array<{ fromPeerId: string; kind: string }>;
+    };
+    expect(pollAJson.registered).toBe(true);
+    expect(pollAJson.signals).toHaveLength(1);
+    expect(pollAJson.signals[0]?.fromPeerId).toBe('peer_beta_5678');
+
+    // Clean up test peers
+    const store = getSignalStore();
+    await store.removePeer(netJson.networkId, 'peer_alpha_1234');
+    await store.removePeer(netJson.networkId, 'peer_beta_5678');
+  });
+});
+
+describe('Security sanitization & formatting', () => {
+  it('strips path traversal, illegal characters, and Windows reserved filenames', () => {
+    expect(sanitizeFilename('../../etc/passwd')).toBe('passwd');
+    expect(sanitizeFilename('C:\\Windows\\System32\\evil:file?.txt')).toBe('evil_file_.txt');
+    expect(sanitizeFilename('CON.txt')).toBe('_CON.txt');
+    expect(sanitizeFilename('...')).toBe('file_1');
+  });
+
+  it('deduplicates colliding sanitized filenames cleanly', () => {
+    expect(deduplicateFilenames(['photo.png', 'photo.png', 'photo.png'])).toEqual([
+      'photo.png',
+      'photo (1).png',
+      'photo (2).png',
+    ]);
+  });
+
+  it('neutralizes active HTML and SVG MIME types', () => {
+    expect(sanitizeMimeType('text/html; charset=utf-8')).toBe('application/octet-stream');
+    expect(sanitizeMimeType('image/svg+xml')).toBe('application/octet-stream');
+    expect(sanitizeMimeType('application/pdf')).toBe('application/pdf');
+  });
+
+  it('formats byte counts cleanly', () => {
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(1024)).toBe('1.00 KB');
+    expect(formatBytes(15 * 1024 * 1024)).toBe('15.0 MB');
+  });
+});
+
+describe('Binary data frame codec', () => {
+  it('encodes and decodes large >4GiB offsets accurately', () => {
+    const payload = new Uint8Array([1, 2, 3, 4, 255]);
+    const largeOffset = 5 * 1024 * 1024 * 1024 + 123;
+    const frame = encodeDataFrame(7, largeOffset, payload);
+    const decoded = decodeDataFrame(frame);
+
+    expect(decoded.fileIndex).toBe(7);
+    expect(decoded.byteOffset).toBe(largeOffset);
+    expect(Array.from(decoded.payload)).toEqual([1, 2, 3, 4, 255]);
+  });
+
+  it('rejects malformed frames', () => {
+    expect(() => decodeDataFrame(new ArrayBuffer(4))).toThrow();
+    const bad = new ArrayBuffer(20);
+    expect(() => decodeDataFrame(bad)).toThrow();
+  });
+});
+
+describe('Incremental SHA-256 streaming hash', () => {
+  it('matches Node crypto SHA-256 across uneven chunk boundaries', () => {
+    const sample = new TextEncoder().encode(
+      'Aither Share local Wi-Fi transfer integrity test payload '.repeat(35),
+    );
+    const expected = createHash('sha256').update(sample).digest('hex');
+
+    const hasher = new IncrementalSha256();
+    hasher.update(sample.subarray(0, 17));
+    hasher.update(sample.subarray(17, 130));
+    hasher.update(sample.subarray(130, 512));
+    hasher.update(sample.subarray(512));
+    expect(hasher.digestHex()).toBe(expected);
+  });
+});
+
+describe('Zero-server compressed SDP pairing codec', () => {
+  it('round-trips compressed Offer and Answer bundles', () => {
+    const token = encodeDirectSignalCode({
+      v: 1,
+      kind: 'offer',
+      alias: 'Cobalt Falcon',
+      fingerprint: 'ABCD1234EFGH5678',
+      sdp: 'v=0\r\no=- 12345 2 IN IP4 127.0.0.1\r\n',
+      type: 'offer',
+    });
+    expect(token.startsWith('AITHER1:')).toBe(true);
+    const decoded = decodeDirectSignalCode(token);
+    expect(decoded.alias).toBe('Cobalt Falcon');
+    expect(decoded.kind).toBe('offer');
+    expect(decoded.sdp).toContain('v=0');
+  });
+});
