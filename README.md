@@ -1,6 +1,6 @@
 # Aither Share
 
-A **LocalSend-inspired** serverless web application for fast, private file transfers between Windows, macOS, Linux, Android, and iOS devices on the same Wi-Fi network — built with **Google Material 3 Expressive** UI, **WebRTC P2P DataChannels**, and **off-main-thread disk streaming**.
+A **LocalSend-inspired** serverless web application for fast, private file transfers between Windows, macOS, Linux, Android, and iOS devices on the same Wi-Fi network — built with a **Monochrome Stitch UI** (light & dark themes), **WebRTC P2P DataChannels**, and **off-main-thread disk streaming**.
 
 ## Architecture (Vercel Serverless + LAN P2P)
 
