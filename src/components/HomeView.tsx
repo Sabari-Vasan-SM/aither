@@ -737,7 +737,14 @@ export function HomeView({
             <span style={{ color: 'var(--md-sys-color-outline)' }}>•</span>
             <span>Transport: WebRTC SCTP (No TURN)</span>
             <span style={{ color: 'var(--md-sys-color-outline)' }}>•</span>
-            <span>Store: {networkStatus.storageMode === 'kv' ? 'Vercel KV' : 'Ephemeral'}</span>
+            <span>
+              Store:{' '}
+              {networkStatus.storageMode === 'kv'
+                ? 'Vercel KV'
+                : networkStatus.storageMode === 'wss-e2ee'
+                  ? 'E2EE WSS'
+                  : 'Ephemeral'}
+            </span>
           </div>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--md-sys-color-on-surface)' }}>
             <span

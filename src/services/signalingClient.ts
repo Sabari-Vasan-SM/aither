@@ -1,4 +1,5 @@
 import type { NetworkStatus, PeerInfo, SignalEnvelope } from '../types/protocol';
+import { MqttE2eeSignaling } from './mqttSignaling';
 
 export interface SignalingClientCallbacks {
   onPeersUpdated: (peers: PeerInfo[]) => void;
@@ -15,6 +16,7 @@ export class SignalingClient {
   private inFlight = false;
   private boostUntil = 0;
   private seenIds = new Set<string>();
+  private mqttTransport: MqttE2eeSignaling | null = null;
   private lastStatus: NetworkStatus = {
     networkId: '',
     ipFamily: 'local',
@@ -37,12 +39,32 @@ export class SignalingClient {
   async start(): Promise<void> {
     if (this.running) return;
     this.running = true;
+
+    const scope = await this.fetchNetworkScope();
+    if (!this.running) return;
+
+    // On live Vercel without KV/Redis, use zero-config E2EE WSS pub/sub so signaling never splits across Lambdas
+    if (scope && scope.storageMode === 'memory' && !scope.isLocalDev) {
+      this.mqttTransport = new MqttE2eeSignaling(
+        this.peerProfile,
+        scope,
+        this.callbacks,
+      );
+      await this.mqttTransport.start();
+      return;
+    }
+
     await this.register();
     this.scheduleNext(this.computeInterval());
   }
 
   stop(): void {
     this.running = false;
+    if (this.mqttTransport) {
+      this.mqttTransport.stop();
+      this.mqttTransport = null;
+      return;
+    }
     if (this.timerId !== null) {
       window.clearTimeout(this.timerId);
       this.timerId = null;
@@ -51,7 +73,12 @@ export class SignalingClient {
   }
 
   async refreshNow(): Promise<void> {
-    if (!this.running || this.inFlight) return;
+    if (!this.running) return;
+    if (this.mqttTransport) {
+      await this.mqttTransport.refreshNow();
+      return;
+    }
+    if (this.inFlight) return;
     if (this.timerId !== null) {
       window.clearTimeout(this.timerId);
       this.timerId = null;
@@ -64,15 +91,30 @@ export class SignalingClient {
 
   async updatePeerAndRoom(peer: PeerInfo, roomCode: string): Promise<void> {
     const roomChanged = roomCode !== this.roomCode;
+    this.peerProfile = peer;
+    this.roomCode = roomCode;
+
+    if (this.mqttTransport) {
+      const scope = roomChanged ? await this.fetchNetworkScope() : null;
+      await this.mqttTransport.updatePeerAndNetwork(
+        peer,
+        scope ?? {
+          networkId: this.lastStatus.networkId,
+          ipFamily: this.lastStatus.ipFamily,
+          hasCustomRoom: Boolean(roomCode),
+        },
+      );
+      return;
+    }
+
     if (roomChanged) {
       this.sendLeaveBeacon();
     }
-    this.peerProfile = peer;
-    this.roomCode = roomCode;
     await this.register();
   }
 
   boostPolling(durationMs: number): void {
+    if (this.mqttTransport) return; // WSS pushes signals in real time
     this.boostUntil = Math.max(this.boostUntil, Date.now() + durationMs);
     if (this.running && !this.inFlight) {
       void this.refreshNow();
@@ -84,6 +126,10 @@ export class SignalingClient {
     kind: SignalEnvelope['kind'],
     payload: unknown,
   ): Promise<void> {
+    if (this.mqttTransport) {
+      await this.mqttTransport.sendSignal(toPeerId, kind, payload);
+      return;
+    }
     this.boostUntil = Math.max(this.boostUntil, Date.now() + 20_000);
     const res = await fetch('/api/signal', {
       method: 'POST',
@@ -102,6 +148,41 @@ export class SignalingClient {
     }
   }
 
+  private async fetchNetworkScope(): Promise<{
+    networkId: string;
+    ipFamily: 'ipv4' | 'ipv6' | 'local';
+    isLocalDev: boolean;
+    hasCustomRoom: boolean;
+    storageMode: 'kv' | 'memory';
+  } | null> {
+    try {
+      const url = this.roomCode
+        ? `/api/network?room=${encodeURIComponent(this.roomCode)}`
+        : '/api/network';
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        ok: boolean;
+        networkId: string;
+        ipFamily: 'ipv4' | 'ipv6' | 'local';
+        isLocalDev: boolean;
+        hasCustomRoom: boolean;
+        storageMode: 'kv' | 'memory';
+      };
+      this.lastStatus = {
+        ...this.lastStatus,
+        networkId: data.networkId,
+        ipFamily: data.ipFamily,
+        isLocalDev: data.isLocalDev,
+        hasCustomRoom: data.hasCustomRoom,
+        storageMode: data.storageMode,
+      };
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
   private computeInterval(): number {
     if (document.visibilityState === 'hidden') return 8_000;
     if (Date.now() < this.boostUntil) return 850;
@@ -109,7 +190,7 @@ export class SignalingClient {
   }
 
   private scheduleNext(ms: number): void {
-    if (!this.running) return;
+    if (!this.running || this.mqttTransport) return;
     if (this.timerId !== null) window.clearTimeout(this.timerId);
     this.timerId = window.setTimeout(() => {
       void this.poll().finally(() => {
@@ -146,7 +227,7 @@ export class SignalingClient {
   }
 
   private async register(): Promise<void> {
-    if (!this.running) return;
+    if (!this.running || this.mqttTransport) return;
     try {
       const res = await fetch('/api/signal', {
         method: 'POST',
@@ -197,7 +278,7 @@ export class SignalingClient {
   }
 
   private async poll(): Promise<void> {
-    if (!this.running || this.inFlight) return;
+    if (!this.running || this.inFlight || this.mqttTransport) return;
     this.inFlight = true;
     try {
       const res = await fetch('/api/signal', {

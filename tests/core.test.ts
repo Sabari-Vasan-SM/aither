@@ -9,6 +9,12 @@ import {
 import { getSignalStore } from '../api/_lib/store';
 import { GET as networkGet } from '../api/network';
 import { POST as signalPost } from '../api/signal';
+import {
+  encodeMqttConnect,
+  encodeMqttPublish,
+  encodeMqttSubscribe,
+  parseMqttPackets,
+} from '../src/services/mqttSignaling';
 import { decodeDataFrame, encodeDataFrame } from '../src/utils/frameCodec';
 import {
   deduplicateFilenames,
@@ -241,5 +247,37 @@ describe('Zero-server compressed SDP pairing codec', () => {
     expect(decoded.alias).toBe('Cobalt Falcon');
     expect(decoded.kind).toBe('offer');
     expect(decoded.sdp).toContain('v=0');
+  });
+});
+
+describe('MQTT 3.1.1 over WebSocket binary codec', () => {
+  it('encodes CONNECT, SUBSCRIBE, PUBLISH and parses coalesced packets accurately', () => {
+    const connectPkt = encodeMqttConnect('aither_peer_1', 45);
+    expect(connectPkt[0]).toBe(0x10);
+
+    const subPkt = encodeMqttSubscribe(42, ['aither/v2/room1/presence', 'aither/v2/room1/sig/p1']);
+    expect(subPkt[0]).toBe(0x82);
+
+    const pubBody = new TextEncoder().encode('{"v":2,"iv":"abc","ct":"xyz"}');
+    const pubPkt = encodeMqttPublish('aither/v2/room1/presence', pubBody);
+
+    // Simulate a server CONNACK + SUBACK + PUBLISH chunk stream
+    const connack = new Uint8Array([0x20, 0x02, 0x00, 0x00]);
+    const suback = new Uint8Array([0x90, 0x03, 0x00, 0x2a, 0x00]);
+    const combined = new Uint8Array(connack.length + suback.length + pubPkt.length);
+    combined.set(connack, 0);
+    combined.set(suback, connack.length);
+    combined.set(pubPkt, connack.length + suback.length);
+
+    const { packets, consumed } = parseMqttPackets(combined);
+    expect(consumed).toBe(combined.length);
+    expect(packets).toHaveLength(3);
+    expect(packets[0]).toEqual({ type: 'connack', returnCode: 0 });
+    expect(packets[1]).toEqual({ type: 'suback', packetId: 42 });
+    expect(packets[2]?.type).toBe('publish');
+    if (packets[2]?.type === 'publish') {
+      expect(packets[2].topic).toBe('aither/v2/room1/presence');
+      expect(new TextDecoder().decode(packets[2].payload)).toBe('{"v":2,"iv":"abc","ct":"xyz"}');
+    }
   });
 });

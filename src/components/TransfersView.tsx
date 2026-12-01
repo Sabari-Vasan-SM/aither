@@ -14,11 +14,14 @@ interface TransfersViewProps {
   localPeer: PeerInfo;
   activeTransfers: ActiveTransfer[];
   incomingOffers: PendingIncomingOffer[];
+  lanIpUnlocked: boolean;
   onOpenOfferModal: () => void;
   onPause: (id: string) => void;
   onResume: (id: string) => void;
   onCancel: (id: string) => void;
   onRetry: (transfer: ActiveTransfer) => void;
+  onUnlockAndRetry: (transfer: ActiveTransfer) => void;
+  onOpenDirectPair: () => void;
   onDismiss: (id: string) => void;
   onDownloadFile: (file: ActiveTransfer['files'][number]) => void;
   onDownloadZip: (transfer: ActiveTransfer, onProgress?: (pct: number) => void) => Promise<void>;
@@ -29,11 +32,14 @@ export function TransfersView({
   localPeer,
   activeTransfers,
   incomingOffers,
+  lanIpUnlocked,
   onOpenOfferModal,
   onPause,
   onResume,
   onCancel,
   onRetry,
+  onUnlockAndRetry,
+  onOpenDirectPair,
   onDismiss,
   onDownloadFile,
   onDownloadZip,
@@ -426,7 +432,9 @@ export function TransfersView({
                     >
                       {focusedTransfer.errorMessage
                         ? focusedTransfer.errorMessage
-                        : 'Streaming directly over encrypted local WebRTC data channels with SHA-256 verification.'}
+                        : focusedTransfer.statusDetail
+                          ? focusedTransfer.statusDetail
+                          : 'Streaming directly over encrypted local WebRTC data channels with SHA-256 verification.'}
                     </p>
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -466,13 +474,31 @@ export function TransfersView({
                           {focusedTransfer.direction === 'send' &&
                             (focusedTransfer.status === 'failed' ||
                               focusedTransfer.status === 'interrupted') && (
-                              <button
-                                type="button"
-                                className="st-btn st-btn-primary"
-                                onClick={() => onRetry(focusedTransfer)}
-                              >
-                                <MsIcon name="refresh" size={16} /> Retry Transfer
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  className="st-btn st-btn-primary"
+                                  onClick={() => onRetry(focusedTransfer)}
+                                >
+                                  <MsIcon name="refresh" size={16} /> Retry Transfer
+                                </button>
+                                {!lanIpUnlocked && (
+                                  <button
+                                    type="button"
+                                    className="st-btn st-btn-tonal"
+                                    onClick={() => onUnlockAndRetry(focusedTransfer)}
+                                  >
+                                    <MsIcon name="wifi_tethering" size={16} /> Unlock Direct LAN IP & Retry
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="st-btn st-btn-tonal"
+                                  onClick={onOpenDirectPair}
+                                >
+                                  <MsIcon name="qr_code_2" size={16} /> Direct QR Pair
+                                </button>
+                              </>
                             )}
                           <button
                             type="button"
