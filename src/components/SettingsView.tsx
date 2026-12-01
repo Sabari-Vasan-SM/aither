@@ -1,17 +1,12 @@
-import {
-  Dices,
-  Laptop,
-  Lock,
-  Monitor,
-  Moon,
-  QrCode,
-  ShieldCheck,
-  Sun,
-  Wifi,
-} from 'lucide-react';
 import { useState } from 'react';
-import type { NetworkStatus, PeerCapabilities, ThemePreference, UserSettings } from '../types/protocol';
+import type {
+  NetworkStatus,
+  PeerCapabilities,
+  ThemePreference,
+  UserSettings,
+} from '../types/protocol';
 import { generateFriendlyAlias } from '../utils/device';
+import { MsIcon } from './MaterialComponents';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -50,310 +45,333 @@ export function SettingsView({
   };
 
   const commitRoom = () => {
-    const cleaned = roomDraft.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+    const cleaned = roomDraft
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '')
+      .slice(0, 24);
     setRoomDraft(cleaned);
     void onUpdateSettings({ roomCode: cleaned });
   };
 
-  const themeOptions: Array<{ id: ThemePreference; label: string; icon: React.ReactNode }> = [
-    { id: 'system', label: 'System', icon: <Monitor size={15} /> },
-    { id: 'light', label: 'Light', icon: <Sun size={15} /> },
-    { id: 'dark', label: 'Dark', icon: <Moon size={15} /> },
+  const themeOptions: Array<{ id: ThemePreference; label: string; icon: string }> = [
+    { id: 'system', label: 'System', icon: 'desktop_windows' },
+    { id: 'light', label: 'Light', icon: 'light_mode' },
+    { id: 'dark', label: 'Dark', icon: 'dark_mode' },
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div className="two-col-grid">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div>
+        <span className="st-eyebrow" style={{ display: 'block', marginBottom: 4 }}>
+          Node Configuration · Local Persistence
+        </span>
+        <h1 className="st-display">Settings & Security</h1>
+        <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+          Manage how this browser identifies on Wi-Fi, configure receiver PIN protection, and inspect LAN diagnostics.
+        </p>
+      </div>
+
+      <div className="st-grid-2">
         {/* Identity & Appearance */}
-        <section className="m3-card m3-card-elevated">
-          <div className="section-header">
+        <section className="st-card st-card-lg" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <MsIcon name="laptop_mac" size={20} />
             <div>
-              <h2 className="section-title">
-                <Laptop size={20} style={{ color: 'var(--md-sys-color-primary)' }} />
-                Device Identity & Theme
-              </h2>
-              <p className="section-subtitle">Customize how nearby Wi-Fi devices see this browser</p>
+              <h2 className="st-headline-sm">Device Identity & Theme</h2>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Visible to discovered peers on your local Wi-Fi
+              </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div>
-              <label
-                htmlFor="device-alias-input"
-                style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, marginBottom: 6 }}
+          <div>
+            <label
+              htmlFor="device-alias-input"
+              style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: 6 }}
+            >
+              Device Alias
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                id="device-alias-input"
+                className="st-input"
+                value={aliasDraft}
+                maxLength={32}
+                onChange={(e) => setAliasDraft(e.target.value)}
+                onBlur={commitAlias}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitAlias();
+                }}
+              />
+              <button
+                type="button"
+                className="st-btn st-btn-tonal"
+                onClick={() => {
+                  const next = generateFriendlyAlias();
+                  setAliasDraft(next);
+                  void onUpdateSettings({ alias: next });
+                }}
+                title="Generate random alias"
               >
-                Device Alias
-              </label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  id="device-alias-input"
-                  className="m3-input"
-                  value={aliasDraft}
-                  maxLength={32}
-                  onChange={(e) => setAliasDraft(e.target.value)}
-                  onBlur={commitAlias}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitAlias();
-                  }}
-                />
+                <MsIcon name="casino" size={18} />
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: 8 }}>Theme Mode</div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 4,
+                padding: 4,
+                borderRadius: 8,
+                background: 'var(--md-sys-color-surface-container)',
+              }}
+            >
+              {themeOptions.map((opt) => (
                 <button
+                  key={opt.id}
                   type="button"
-                  className="m3-btn m3-btn-tonal"
-                  onClick={() => {
-                    const next = generateFriendlyAlias();
-                    setAliasDraft(next);
-                    void onUpdateSettings({ alias: next });
-                  }}
-                  title="Generate random alias"
+                  className={`stitch-nav-btn ${settings.theme === opt.id ? 'active' : ''}`}
+                  style={{ justifyContent: 'center' }}
+                  onClick={() => void onUpdateSettings({ theme: opt.id })}
                 >
-                  <Dices size={17} />
+                  <MsIcon name={opt.icon} size={16} />
+                  <span>{opt.label}</span>
                 </button>
-              </div>
+              ))}
             </div>
+          </div>
 
-            <div>
-              <div style={{ fontSize: '0.84rem', fontWeight: 700, marginBottom: 8 }}>
-                Theme Mode (Material 3 Expressive)
-              </div>
-              <div className="segmented-group" style={{ width: '100%' }}>
-                {themeOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`segmented-btn ${settings.theme === opt.id ? 'active' : ''}`}
-                    onClick={() => void onUpdateSettings({ theme: opt.id })}
-                  >
-                    {opt.icon}
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+          <div>
+            <label
+              htmlFor="room-code-input"
+              style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: 6 }}
+            >
+              Optional Wi-Fi Room Code
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                id="room-code-input"
+                className="st-input"
+                placeholder="Blank for automatic Wi-Fi discovery"
+                value={roomDraft}
+                maxLength={24}
+                onChange={(e) => setRoomDraft(e.target.value)}
+                onBlur={commitRoom}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitRoom();
+                }}
+              />
+              <button type="button" className="st-btn st-btn-tonal" onClick={commitRoom}>
+                Apply
+              </button>
             </div>
-
-            <div>
-              <label
-                htmlFor="room-code-input"
-                style={{ display: 'block', fontSize: '0.84rem', fontWeight: 700, marginBottom: 6 }}
-              >
-                Optional Wi-Fi Room Code
-              </label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  id="room-code-input"
-                  className="m3-input"
-                  placeholder="Leave blank for automatic Wi-Fi discovery"
-                  value={roomDraft}
-                  maxLength={24}
-                  onChange={(e) => setRoomDraft(e.target.value)}
-                  onBlur={commitRoom}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitRoom();
-                  }}
-                />
-                <button type="button" className="m3-btn m3-btn-outlined" onClick={commitRoom}>
-                  Apply
-                </button>
-              </div>
-              <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                Useful on shared/campus Wi-Fi or when one device uses iCloud Private Relay / IPv4 vs IPv6.
-              </p>
-            </div>
+            <p style={{ margin: '6px 0 0', fontSize: '0.76rem', color: 'var(--md-sys-color-outline)' }}>
+              Enter the same code on both devices if one uses iCloud Private Relay, VPN, or split IPv4/IPv6 routes.
+            </p>
           </div>
         </section>
 
-        {/* Security & Transfer Controls */}
-        <section className="m3-card m3-card-elevated">
-          <div className="section-header">
+        {/* Security & Transfer Policy */}
+        <section className="st-card st-card-lg" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+            <MsIcon name="verified_user" size={20} />
             <div>
-              <h2 className="section-title">
-                <ShieldCheck size={20} style={{ color: 'var(--md-sys-color-secondary)' }} />
-                Security & Local Network Policy
-              </h2>
-              <p className="section-subtitle">
-                Every transfer uses end-to-end DTLS encryption and explicit receiver approval
+              <h2 className="st-headline-sm">Security & Network Policy</h2>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Encrypted P2P transport with mandatory receiver consent
               </p>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>Accept Incoming Transfers</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                  When off, your device shows as Busy and auto-declines offers.
-                </div>
+          <div
+            className="st-subcard"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}
+          >
+            <div>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Accept Incoming Transfers</div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-outline)' }}>
+                When off, incoming file offers are declined automatically.
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.acceptingTransfers}
-                className={`m3-switch ${settings.acceptingTransfers ? 'on' : ''}`}
-                onClick={() => void onUpdateSettings({ acceptingTransfers: !settings.acceptingTransfers })}
-              >
-                <span className="m3-switch-thumb" />
-              </button>
             </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.acceptingTransfers}
+              className={`st-switch ${settings.acceptingTransfers ? 'on' : ''}`}
+              onClick={() => void onUpdateSettings({ acceptingTransfers: !settings.acceptingTransfers })}
+            >
+              <span className="st-switch-thumb" />
+            </button>
+          </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>Require Receive PIN</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                  Require entering a PIN before accepting an incoming file batch.
-                </div>
+          <div
+            className="st-subcard"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}
+          >
+            <div>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Require Receive PIN</div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-outline)' }}>
+                Require entering a PIN before streaming accepted files.
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.requirePin}
-                className={`m3-switch ${settings.requirePin ? 'on' : ''}`}
-                onClick={() => void onUpdateSettings({ requirePin: !settings.requirePin })}
-              >
-                <span className="m3-switch-thumb" />
-              </button>
             </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.requirePin}
+              className={`st-switch ${settings.requirePin ? 'on' : ''}`}
+              onClick={() => void onUpdateSettings({ requirePin: !settings.requirePin })}
+            >
+              <span className="st-switch-thumb" />
+            </button>
+          </div>
 
-            {settings.requirePin && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Lock size={16} style={{ color: 'var(--md-sys-color-primary)' }} />
-                <input
-                  type="password"
-                  className="m3-input"
-                  placeholder="Enter 4-8 digit PIN"
-                  value={settings.transferPin}
-                  maxLength={12}
-                  onChange={(e) => void onUpdateSettings({ transferPin: e.target.value })}
-                />
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>Verify SHA-256 Checksums</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                  Compute incremental streaming SHA-256 digests on sender & receiver.
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.verifyChecksums}
-                className={`m3-switch ${settings.verifyChecksums ? 'on' : ''}`}
-                onClick={() => void onUpdateSettings({ verifyChecksums: !settings.verifyChecksums })}
-              >
-                <span className="m3-switch-thumb" />
-              </button>
+          {settings.requirePin && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <MsIcon name="lock" size={18} />
+              <input
+                type="password"
+                className="st-input"
+                placeholder="Enter 4-8 digit PIN"
+                value={settings.transferPin}
+                maxLength={12}
+                onChange={(e) => void onUpdateSettings({ transferPin: e.target.value })}
+              />
             </div>
+          )}
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>Strict Zero-STUN Host-Only Mode</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-                  Forces <code className="mono">iceServers: []</code> (disables even STUN lookup). Note:
-                  Safari requires mic unlock for local host ICE candidates.
-                </div>
+          <div
+            className="st-subcard"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}
+          >
+            <div>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Verify SHA-256 Checksums</div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-outline)' }}>
+                Streaming incremental SHA-256 verification per file.
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.icePolicyMode === 'lan-host-only'}
-                className={`m3-switch ${settings.icePolicyMode === 'lan-host-only' ? 'on' : ''}`}
-                onClick={() =>
-                  void onUpdateSettings({
-                    icePolicyMode:
-                      settings.icePolicyMode === 'lan-host-only'
-                        ? 'lan-stun-assisted'
-                        : 'lan-host-only',
-                  })
-                }
-              >
-                <span className="m3-switch-thumb" />
-              </button>
             </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.verifyChecksums}
+              className={`st-switch ${settings.verifyChecksums ? 'on' : ''}`}
+              onClick={() => void onUpdateSettings({ verifyChecksums: !settings.verifyChecksums })}
+            >
+              <span className="st-switch-thumb" />
+            </button>
+          </div>
+
+          <div
+            className="st-subcard"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}
+          >
+            <div>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Strict Zero-STUN Host-Only Mode</div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-outline)' }}>
+                Forces <code className="mono">iceServers: []</code> (disables STUN; Safari requires mic unlock).
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.icePolicyMode === 'lan-host-only'}
+              className={`st-switch ${settings.icePolicyMode === 'lan-host-only' ? 'on' : ''}`}
+              onClick={() =>
+                void onUpdateSettings({
+                  icePolicyMode:
+                    settings.icePolicyMode === 'lan-host-only'
+                      ? 'lan-stun-assisted'
+                      : 'lan-host-only',
+                })
+              }
+            >
+              <span className="st-switch-thumb" />
+            </button>
           </div>
         </section>
       </div>
 
-      {/* Diagnostics & Vercel Deployment Info */}
-      <section className="m3-card">
-        <div className="section-header">
-          <div>
-            <h2 className="section-title">
-              <Wifi size={20} style={{ color: 'var(--md-sys-color-primary)' }} />
-              Network & Browser Capabilities Diagnostics
-            </h2>
-            <p className="section-subtitle">
-              Real-time environment details for serverless Vercel discovery and disk streaming
-            </p>
+      {/* Diagnostics */}
+      <section className="st-card st-card-lg">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginBottom: 18,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <MsIcon name="router" size={20} />
+            <div>
+              <h2 className="st-headline-sm">Diagnostics & Browser Capabilities</h2>
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Vercel serverless discovery store and local disk streaming details
+              </p>
+            </div>
           </div>
-          <button type="button" className="m3-btn m3-btn-tonal m3-btn-sm" onClick={onOpenDirectPair}>
-            <QrCode size={15} /> Direct QR Pair
+
+          <button type="button" className="st-btn st-btn-sm st-btn-tonal" onClick={onOpenDirectPair}>
+            <MsIcon name="qr_code_2" size={16} />
+            Direct QR Pair
           </button>
         </div>
 
-        <div className="device-grid">
-          <div className="m3-card" style={{ padding: 14, borderRadius: 'var(--md-shape-md)' }}>
-            <div style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-              Client Environment
-            </div>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>
+        <div className="st-grid-3">
+          <div className="st-subcard">
+            <span className="st-eyebrow">Client Environment</span>
+            <div style={{ fontWeight: 600, marginTop: 4 }}>
               {os} · {browser}
             </div>
-            <div className="mono" style={{ fontSize: '0.76rem', marginTop: 4 }}>
-              {isSecureContext ? 'HTTPS Secure Context' : 'Insecure HTTP (Dev)'}
+            <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)', marginTop: 3 }}>
+              {isSecureContext ? 'HTTPS Secure Context' : 'Insecure HTTP (Local Dev)'}
             </div>
           </div>
 
-          <div className="m3-card" style={{ padding: 14, borderRadius: 'var(--md-shape-md)' }}>
-            <div style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-              Streaming Receiver Engine
-            </div>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>
+          <div className="st-subcard">
+            <span className="st-eyebrow">Receiver Storage</span>
+            <div style={{ fontWeight: 600, marginTop: 4 }}>
               {capabilities.fsAccess
                 ? 'File System Access + OPFS'
                 : capabilities.opfs
                   ? 'OPFS Web Worker'
                   : 'Guarded Memory Blob'}
             </div>
-            <div style={{ fontSize: '0.76rem', marginTop: 4, color: 'var(--md-sys-color-on-surface-variant)' }}>
+            <div style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)', marginTop: 3 }}>
               Zero full-file RAM buffering
             </div>
           </div>
 
-          <div className="m3-card" style={{ padding: 14, borderRadius: 'var(--md-shape-md)' }}>
-            <div style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-              Serverless Discovery Store
-            </div>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>
+          <div className="st-subcard">
+            <span className="st-eyebrow">Serverless Store</span>
+            <div style={{ fontWeight: 600, marginTop: 4 }}>
               {networkStatus.storageMode === 'kv'
                 ? 'Vercel KV / Upstash Redis'
                 : 'Ephemeral Function Memory'}
             </div>
-            <div className="mono" style={{ fontSize: '0.75rem', marginTop: 4 }}>
-              Scope: {networkStatus.networkId ? networkStatus.networkId.slice(0, 10) : 'Connecting...'}
+            <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)', marginTop: 3 }}>
+              Scope: {networkStatus.networkId ? networkStatus.networkId.slice(0, 12) : 'connecting'}
             </div>
           </div>
         </div>
 
         {networkStatus.storageMode === 'memory' && !networkStatus.isLocalDev && (
-          <p
-            style={{
-              margin: '14px 0 0',
-              fontSize: '0.82rem',
-              color: 'var(--md-sys-color-on-surface-variant)',
-              lineHeight: 1.45,
-            }}
-          >
-            <strong>Vercel Production Tip:</strong> For multi-instance automatic peer discovery across
-            serverless invocations, connect free <strong>Upstash Redis / Vercel KV</strong> in your
-            Vercel project storage settings (auto-injects{' '}
-            <code className="mono">KV_REST_API_URL</code>). Direct QR Pairing always works with zero
-            storage.
+          <p style={{ margin: '14px 0 0', fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+            <strong>Vercel Production Tip:</strong> Attach free <strong>Upstash Redis / Vercel KV</strong>{' '}
+            in Vercel Marketplace Storage (<code className="mono">KV_REST_API_URL</code>) for reliable
+            multi-instance peer discovery. Direct QR Pairing works without any store.
           </p>
         )}
 
         {isSafari && !safariLanUnlocked && (
           <div style={{ marginTop: 14 }}>
-            <button type="button" className="m3-btn m3-btn-sm m3-btn-outlined" onClick={onUnlockSafari}>
+            <button type="button" className="st-btn st-btn-sm st-btn-tonal" onClick={onUnlockSafari}>
               Unlock Safari Local Wi-Fi Host Candidates
             </button>
           </div>
