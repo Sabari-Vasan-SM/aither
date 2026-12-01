@@ -94,11 +94,14 @@ export function App() {
           localPeer={store.localPeer}
           activeTransfers={store.activeTransfers}
           incomingOffers={store.incomingOffers}
+          lanIpUnlocked={store.safariLanUnlocked}
           onOpenOfferModal={() => {}}
           onPause={store.pauseTransfer}
           onResume={store.resumeTransfer}
           onCancel={store.cancelTransfer}
           onRetry={(tx) => void store.retryTransfer(tx)}
+          onUnlockAndRetry={(tx) => void store.unlockAndRetryTransfer(tx)}
+          onOpenDirectPair={() => setShowDirectPair(true)}
           onDismiss={store.dismissTransfer}
           onDownloadFile={store.downloadReceivedFile}
           onDownloadZip={store.downloadBatchAsZip}

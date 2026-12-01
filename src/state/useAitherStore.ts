@@ -566,14 +566,24 @@ export function useAitherStore() {
       const ok = await unlockSafariLocalCandidates();
       setSafariLanUnlocked(ok);
       if (ok) {
-        showToast('Safari local Wi-Fi host discovery unlocked for this session.');
+        showToast('Direct LAN IP discovery unlocked for this session.');
       } else {
         showToast('Browser media permission API unavailable.');
       }
+      return ok;
     } catch {
-      showToast('Permission declined. Standard STUN-assisted LAN mode remains active.');
+      showToast('Permission declined. Standard mDNS/STUN LAN mode remains active.');
+      return false;
     }
   }, [showToast]);
+
+  const unlockAndRetryTransfer = useCallback(
+    async (transfer: ActiveTransfer) => {
+      await handleUnlockSafari();
+      await retryTransfer(transfer);
+    },
+    [handleUnlockSafari, retryTransfer],
+  );
 
   const createDirectOffer = useCallback(async () => {
     return controllerRef.current!.createDirectOffer(
@@ -636,6 +646,7 @@ export function useAitherStore() {
     clearStagedFiles,
     startSend,
     retryTransfer,
+    unlockAndRetryTransfer,
     pauseTransfer: (id: string) => controllerRef.current?.pauseTransfer(id),
     resumeTransfer: (id: string) => controllerRef.current?.resumeTransfer(id),
     cancelTransfer: (id: string) => controllerRef.current?.cancelTransfer(id),

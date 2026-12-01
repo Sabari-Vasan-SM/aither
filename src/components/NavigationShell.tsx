@@ -212,7 +212,13 @@ export function NavigationShell({
           <div className="mono" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span>DTLS 1.3 LAN</span>
             <span style={{ color: 'var(--md-sys-color-outline-variant)' }}>•</span>
-            <span>{networkStatus.storageMode === 'kv' ? 'KV Discovery' : 'Ephemeral Discovery'}</span>
+            <span>
+              {networkStatus.storageMode === 'kv'
+                ? 'KV Discovery'
+                : networkStatus.storageMode === 'wss-e2ee'
+                  ? 'E2EE WSS Discovery'
+                  : 'Ephemeral Discovery'}
+            </span>
           </div>
         </div>
       </footer>

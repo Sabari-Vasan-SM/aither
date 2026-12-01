@@ -353,7 +353,9 @@ export function SettingsView({
             <div style={{ fontWeight: 600, marginTop: 4 }}>
               {networkStatus.storageMode === 'kv'
                 ? 'Vercel KV / Upstash Redis'
-                : 'Ephemeral Function Memory'}
+                : networkStatus.storageMode === 'wss-e2ee'
+                  ? 'Zero-Config E2EE WSS Relay'
+                  : 'Ephemeral Function Memory'}
             </div>
             <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)', marginTop: 3 }}>
               Scope: {networkStatus.networkId ? networkStatus.networkId.slice(0, 12) : 'connecting'}
@@ -369,10 +371,15 @@ export function SettingsView({
           </p>
         )}
 
-        {isSafari && !safariLanUnlocked && (
-          <div style={{ marginTop: 14 }}>
+        {!safariLanUnlocked && (
+          <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <span style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+              {isSafari
+                ? 'Safari hides local Wi-Fi host candidates until temporary audio permission is granted.'
+                : 'Desktop Chrome & Android Opera mask 192.168.x.x behind .local mDNS; if cross-device Wi-Fi fails, unlock direct LAN IP candidates.'}
+            </span>
             <button type="button" className="st-btn st-btn-sm st-btn-tonal" onClick={onUnlockSafari}>
-              Unlock Safari Local Wi-Fi Host Candidates
+              Unlock Direct LAN IP
             </button>
           </div>
         )}

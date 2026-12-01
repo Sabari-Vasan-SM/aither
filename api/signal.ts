@@ -1,8 +1,8 @@
 import { computeNetworkScope } from './_lib/network.js';
 import { getSignalStore, type StoredPeer, type StoredSignal } from './_lib/store.js';
 
-const MAX_BODY_BYTES = 32_768;
-const ALLOWED_SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'nudge']);
+const MAX_BODY_BYTES = 65_536;
+const ALLOWED_SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'ice-batch', 'ack', 'nudge']);
 
 function cleanShortText(value: unknown, maxLen: number, fallback: string): string {
   if (typeof value !== 'string') return fallback;

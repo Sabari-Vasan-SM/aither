@@ -28,7 +28,7 @@ export interface NetworkStatus {
   ipFamily: 'ipv4' | 'ipv6' | 'local';
   isLocalDev: boolean;
   hasCustomRoom: boolean;
-  storageMode: 'kv' | 'memory';
+  storageMode: 'kv' | 'memory' | 'wss-e2ee';
   connected: boolean;
   error?: string;
 }
@@ -93,6 +93,7 @@ export interface ActiveTransfer {
   iceRoute: IceRouteType;
   startedAt: number;
   completedAt?: number;
+  statusDetail?: string;
   errorMessage?: string;
   resumeOffsets?: number[];
 }
@@ -202,7 +203,7 @@ export interface SignalEnvelope {
   id: string;
   fromPeerId: string;
   toPeerId: string;
-  kind: 'offer' | 'answer' | 'ice' | 'nudge';
+  kind: 'offer' | 'answer' | 'ice' | 'ice-batch' | 'ack' | 'nudge';
   payload: unknown;
   createdAt: number;
 }
