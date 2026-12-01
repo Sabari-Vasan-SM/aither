@@ -1,5 +1,5 @@
-import { computeNetworkScope } from './_lib/network';
-import { getSignalStore, type StoredPeer, type StoredSignal } from './_lib/store';
+import { computeNetworkScope } from './_lib/network.js';
+import { getSignalStore, type StoredPeer, type StoredSignal } from './_lib/store.js';
 
 const MAX_BODY_BYTES = 32_768;
 const ALLOWED_SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'nudge']);

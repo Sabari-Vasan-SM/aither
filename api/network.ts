@@ -1,5 +1,5 @@
-import { computeNetworkScope } from './_lib/network';
-import { getSignalStore } from './_lib/store';
+import { computeNetworkScope } from './_lib/network.js';
+import { getSignalStore } from './_lib/store.js';
 
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
