@@ -1,20 +1,8 @@
-import {
-  Activity,
-  Download,
-  Moon,
-  QrCode,
-  Send,
-  Settings,
-  Sun,
-  Wifi,
-  WifiOff,
-  X,
-} from 'lucide-react';
 import { useState } from 'react';
-import type { NetworkStatus, PeerInfo, ThemePreference } from '../types/protocol';
-import { QrCodeSvg } from './MaterialComponents';
+import type { NetworkStatus, PeerInfo } from '../types/protocol';
+import { MsIcon, QrCodeSvg, deviceMsIconName } from './MaterialComponents';
 
-export type AppTab = 'send' | 'receive' | 'transfers' | 'settings';
+export type AppTab = 'home' | 'send' | 'transfers' | 'history' | 'settings';
 
 interface NavigationShellProps {
   activeTab: AppTab;
@@ -22,7 +10,6 @@ interface NavigationShellProps {
   localPeer: PeerInfo;
   networkStatus: NetworkStatus;
   appliedTheme: 'light' | 'dark';
-  themePref: ThemePreference;
   onToggleTheme: () => void;
   pendingOfferCount: number;
   activeTransferCount: number;
@@ -42,152 +29,215 @@ export function NavigationShell({
 }: NavigationShellProps) {
   const [showUrlQr, setShowUrlQr] = useState(false);
 
-  const navItems: Array<{
-    id: AppTab;
-    label: string;
-    icon: React.ReactNode;
-    badge?: number;
-  }> = [
-    { id: 'send', label: 'Send', icon: <Send size={20} /> },
-    {
-      id: 'receive',
-      label: 'Receive',
-      icon: <Download size={20} />,
-      badge: pendingOfferCount > 0 ? pendingOfferCount : undefined,
-    },
+  const desktopNavItems: Array<{ id: AppTab; label: string; badge?: number }> = [
+    { id: 'home', label: 'Home' },
+    { id: 'send', label: 'Send' },
     {
       id: 'transfers',
       label: 'Transfers',
-      icon: <Activity size={20} />,
-      badge: activeTransferCount > 0 ? activeTransferCount : undefined,
+      badge: activeTransferCount + pendingOfferCount || undefined,
     },
-    { id: 'settings', label: 'Settings', icon: <Settings size={20} /> },
+    { id: 'history', label: 'History' },
+    { id: 'settings', label: 'Settings' },
   ];
 
-  const pageTitles: Record<AppTab, string> = {
-    send: 'Send Files',
-    receive: 'Receive Files',
-    transfers: 'Transfer Activity',
-    settings: 'Settings & Security',
+  const mobileNavItems: Array<{
+    id: AppTab;
+    label: string;
+    icon: string;
+    badge?: number;
+  }> = [
+    { id: 'home', label: 'Home', icon: 'radar' },
+    { id: 'send', label: 'Send', icon: 'arrow_upward' },
+    {
+      id: 'transfers',
+      label: 'Transfers',
+      icon: 'swap_horiz',
+      badge: activeTransferCount + pendingOfferCount || undefined,
+    },
+    { id: 'history', label: 'History', icon: 'schedule' },
+    { id: 'settings', label: 'Settings', icon: 'tune' },
+  ];
+
+  const tabTitles: Record<AppTab, string> = {
+    home: 'Home',
+    send: 'Send',
+    transfers: 'Transfers',
+    history: 'History',
+    settings: 'Settings',
   };
 
   const shareUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
   return (
-    <div className="app-shell">
-      <div className="shell-body">
-        <aside className="nav-rail" aria-label="Primary navigation">
-          <div className="brand-mark">
-            <div className="brand-logo">
-              <Wifi size={22} />
-            </div>
-            <div className="brand-text">
-              <span className="brand-title">Aither</span>
-              <span className="brand-sub">LAN Web Share</span>
-            </div>
+    <div className="stitch-shell">
+      <header className="stitch-header">
+        <div className="stitch-header-inner">
+          {/* Brand + Mobile Breadcrumb */}
+          <div className="stitch-brand">
+            <button
+              type="button"
+              onClick={() => onTabChange('home')}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                padding: 0,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              <span className="stitch-brand-name">
+                Aither
+                <span className="stitch-brand-dot" />
+              </span>
+            </button>
+            <span className="stitch-brand-tagline">Files flow freely</span>
+            <span className="stitch-mobile-crumb">
+              <span style={{ color: 'var(--md-sys-color-outline-variant)' }}>/</span>
+              <span>{tabTitles[activeTab]}</span>
+            </span>
           </div>
 
-          <nav className="nav-items">
-            {navItems.map((item) => (
+          {/* Desktop Segmented Navigation Pills */}
+          <nav className="stitch-nav-pills" aria-label="Primary navigation">
+            {desktopNavItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+                className={`stitch-nav-btn ${activeTab === item.id ? 'active' : ''}`}
                 onClick={() => onTabChange(item.id)}
               >
-                <span className="nav-item-indicator">
-                  {item.icon}
-                  {item.badge !== undefined && (
-                    <span className="nav-badge">{item.badge}</span>
-                  )}
-                </span>
-                <span className="nav-item-label">{item.label}</span>
+                <span>{item.label}</span>
+                {item.badge !== undefined && (
+                  <span className="stitch-nav-count">{item.badge}</span>
+                )}
               </button>
             ))}
           </nav>
 
-          <div
-            style={{
-              marginTop: 'auto',
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              alignItems: 'center',
-            }}
-          >
-            <span
-              className={`m3-pill ${networkStatus.connected ? 'm3-pill-success' : 'm3-pill-error'}`}
-              style={{ width: '100%', justifyContent: 'center', fontSize: '0.72rem' }}
+          {/* Status & Utility Controls */}
+          <div className="stitch-header-right">
+            <div
+              className="stitch-status-pill"
               title={
                 networkStatus.connected
-                  ? `Wi-Fi Scope: ${networkStatus.networkId.slice(0, 8)}`
+                  ? `Wi-Fi Scope: ${networkStatus.networkId.slice(0, 10)}`
                   : networkStatus.error
               }
             >
-              {networkStatus.connected ? <Wifi size={13} /> : <WifiOff size={13} />}
-              <span className="nav-rail-only-label">
-                {networkStatus.connected ? 'LAN Ready' : 'Offline'}
+              <span
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: '50%',
+                  background: networkStatus.connected
+                    ? 'var(--md-sys-color-primary)'
+                    : 'var(--md-sys-color-error)',
+                }}
+              />
+              <span>
+                {networkStatus.connected
+                  ? networkStatus.isLocalDev
+                    ? 'Online · Local Wi-Fi (Dev)'
+                    : 'Online · Local Wi-Fi'
+                  : 'Reconnecting...'}
               </span>
-            </span>
+            </div>
+
+            <div className="stitch-device-pill" title="Current device node">
+              <MsIcon
+                name={deviceMsIconName(localPeer.deviceType)}
+                size={15}
+              />
+              <span
+                style={{
+                  maxWidth: 132,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontWeight: 500,
+                }}
+              >
+                {localPeer.alias}
+              </span>
+              <span className="mono" style={{ color: 'var(--md-sys-color-outline)' }}>
+                ({localPeer.os})
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className="st-icon-btn"
+              onClick={() => setShowUrlQr(true)}
+              title="Open URL QR code on another device"
+              aria-label="Open QR code to connect another device"
+            >
+              <MsIcon name="qr_code_2" size={19} />
+            </button>
+
+            <button
+              type="button"
+              className="st-icon-btn"
+              onClick={onToggleTheme}
+              title={`Switch to ${appliedTheme === 'dark' ? 'light' : 'dark'} theme`}
+              aria-label="Toggle light or dark theme"
+            >
+              <MsIcon name={appliedTheme === 'dark' ? 'light_mode' : 'dark_mode'} size={18} />
+            </button>
+
+            <button
+              type="button"
+              className="st-avatar-btn"
+              onClick={() => onTabChange('settings')}
+              title="Device identity & security settings"
+              aria-label="Device identity and settings"
+            >
+              <MsIcon name="person" size={18} />
+            </button>
           </div>
-        </aside>
+        </div>
+      </header>
 
-        <main className="main-column">
-          <header className="top-app-bar">
-            <div className="top-title-group">
-              <div className="mobile-brand-chip">
-                <Wifi size={18} />
-              </div>
-              <div>
-                <h1 className="page-heading">{pageTitles[activeTab]}</h1>
-              </div>
-            </div>
+      <main className="stitch-main">
+        <div className="stitch-container">{children}</div>
+      </main>
 
-            <div className="top-actions">
-              <span className="m3-pill m3-pill-primary" title="Your current device name">
-                <span>{localPeer.alias}</span>
-              </span>
+      <footer className="stitch-footer">
+        <div className="stitch-footer-inner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <MsIcon name="lock" size={15} />
+            <span>Aither P2P · End-to-end encrypted WebRTC local transport</span>
+          </div>
+          <div className="mono" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span>DTLS 1.3 LAN</span>
+            <span style={{ color: 'var(--md-sys-color-outline-variant)' }}>•</span>
+            <span>{networkStatus.storageMode === 'kv' ? 'KV Discovery' : 'Ephemeral Discovery'}</span>
+          </div>
+        </div>
+      </footer>
 
-              <button
-                type="button"
-                className="m3-icon-btn"
-                onClick={() => setShowUrlQr(true)}
-                title="Open on another device via QR code"
-                aria-label="Open on another device via QR code"
-              >
-                <QrCode size={18} />
-              </button>
-
-              <button
-                type="button"
-                className="m3-icon-btn"
-                onClick={onToggleTheme}
-                title={`Switch to ${appliedTheme === 'dark' ? 'light' : 'dark'} theme`}
-                aria-label="Toggle light or dark theme"
-              >
-                {appliedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-              </button>
-            </div>
-          </header>
-
-          <div className="content-container">{children}</div>
-        </main>
-      </div>
-
-      <nav className="bottom-nav" aria-label="Mobile navigation">
-        {navItems.map((item) => (
+      {/* Mobile Bottom Navigation */}
+      <nav className="stitch-bottom-nav" aria-label="Mobile navigation">
+        {mobileNavItems.map((item) => (
           <button
             key={item.id}
             type="button"
-            className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+            className={`stitch-bottom-tab ${activeTab === item.id ? 'active' : ''}`}
             onClick={() => onTabChange(item.id)}
           >
-            <span className="nav-item-indicator">
-              {item.icon}
-              {item.badge !== undefined && <span className="nav-badge">{item.badge}</span>}
+            <span style={{ position: 'relative', display: 'inline-flex' }}>
+              <MsIcon name={item.icon} size={22} />
+              {item.badge !== undefined && (
+                <span
+                  className="stitch-nav-count"
+                  style={{ position: 'absolute', top: -4, right: -10, transform: 'scale(0.85)' }}
+                >
+                  {item.badge}
+                </span>
+              )}
             </span>
-            <span className="nav-item-label">{item.label}</span>
+            <span className="stitch-bottom-label">{item.label}</span>
           </button>
         ))}
       </nav>
@@ -201,20 +251,28 @@ export function NavigationShell({
           onClick={() => setShowUrlQr(false)}
         >
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="section-header">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 12,
+                marginBottom: 16,
+              }}
+            >
               <div>
-                <h2 className="section-title">Open on Another Device</h2>
-                <p className="section-subtitle">
-                  Scan this QR code on your phone or tablet connected to the same Wi-Fi network.
+                <h2 className="st-headline-sm">Open on Another Device</h2>
+                <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                  Scan this QR code from a phone or tablet on the same Wi-Fi network.
                 </p>
               </div>
               <button
                 type="button"
-                className="m3-icon-btn"
+                className="st-icon-btn"
                 onClick={() => setShowUrlQr(false)}
-                aria-label="Close modal"
+                aria-label="Close"
               >
-                <X size={18} />
+                <MsIcon name="close" size={18} />
               </button>
             </div>
 
@@ -224,11 +282,11 @@ export function NavigationShell({
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 14,
-                padding: '12px 0',
+                padding: '10px 0',
               }}
             >
-              <QrCodeSvg value={shareUrl} size={210} />
-              <div className="m3-pill mono" style={{ maxWidth: '100%', overflowWrap: 'anywhere' }}>
+              <QrCodeSvg value={shareUrl} size={205} />
+              <div className="st-pill mono" style={{ maxWidth: '100%', overflowWrap: 'anywhere' }}>
                 {shareUrl}
               </div>
             </div>

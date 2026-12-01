@@ -1,7 +1,6 @@
-import { Check, Copy, Link2, QrCode, X } from 'lucide-react';
 import { useState } from 'react';
 import type { DirectAnswerResult, DirectOfferSession } from '../services/webrtcTransfer';
-import { QrCodeSvg } from './MaterialComponents';
+import { MsIcon, QrCodeSvg } from './MaterialComponents';
 
 interface DirectPairModalProps {
   onClose: () => void;
@@ -88,25 +87,44 @@ export function DirectPairModal({
       onClick={onClose}
     >
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="section-header">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
           <div>
-            <h2 className="section-title">
-              <QrCode size={20} style={{ color: 'var(--md-sys-color-primary)' }} />
+            <h2 className="st-headline-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <MsIcon name="qr_code_2" size={20} />
               Zero-Server Direct Pairing
             </h2>
-            <p className="section-subtitle">
-              Exchange a compressed WebRTC pairing code directly between two browsers with zero server state.
+            <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+              Pair two browsers directly using compressed SDP tokens with zero server state.
             </p>
           </div>
-          <button type="button" className="m3-icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
+          <button type="button" className="st-icon-btn" onClick={onClose} aria-label="Close">
+            <MsIcon name="close" size={18} />
           </button>
         </div>
 
-        <div className="segmented-group" style={{ width: '100%', marginBottom: 18 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 4,
+            padding: 4,
+            borderRadius: 8,
+            background: 'var(--md-sys-color-surface-container)',
+            marginBottom: 16,
+          }}
+        >
           <button
             type="button"
-            className={`segmented-btn ${tab === 'create' ? 'active' : ''}`}
+            className={`stitch-nav-btn ${tab === 'create' ? 'active' : ''}`}
+            style={{ justifyContent: 'center' }}
             onClick={() => {
               setTab('create');
               setErrorMsg(null);
@@ -116,7 +134,8 @@ export function DirectPairModal({
           </button>
           <button
             type="button"
-            className={`segmented-btn ${tab === 'join' ? 'active' : ''}`}
+            className={`stitch-nav-btn ${tab === 'join' ? 'active' : ''}`}
+            style={{ justifyContent: 'center' }}
             onClick={() => {
               setTab('join');
               setErrorMsg(null);
@@ -127,10 +146,7 @@ export function DirectPairModal({
         </div>
 
         {errorMsg && (
-          <div
-            className="m3-pill m3-pill-error"
-            style={{ width: '100%', marginBottom: 14, borderRadius: 12, padding: '10px 14px' }}
-          >
+          <div className="st-pill-error" style={{ width: '100%', marginBottom: 14 }}>
             {errorMsg}
           </div>
         )}
@@ -140,45 +156,41 @@ export function DirectPairModal({
             {!offerSession ? (
               <button
                 type="button"
-                className="m3-btn m3-btn-filled m3-btn-lg"
+                className="st-btn st-btn-lg st-btn-primary"
                 disabled={busy}
                 onClick={() => void handleGenerateOffer()}
               >
-                <Link2 size={18} />
-                {busy ? 'Gathering LAN ICE Candidates...' : 'Generate Pairing Offer Code'}
+                <MsIcon name="link" size={18} />
+                {busy ? 'Gathering LAN Candidates...' : 'Generate Pairing Offer Code'}
               </button>
             ) : (
               <>
                 <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <QrCodeSvg value={offerSession.encodedOffer} size={185} />
+                  <QrCodeSvg value={offerSession.encodedOffer} size={180} />
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>
                     Step A: Share this Offer Code with the receiving device
                   </div>
-                  <textarea
-                    readOnly
-                    className="m3-textarea"
-                    value={offerSession.encodedOffer}
-                  />
+                  <textarea readOnly className="st-textarea" value={offerSession.encodedOffer} />
                   <button
                     type="button"
-                    className="m3-btn m3-btn-sm m3-btn-tonal"
+                    className="st-btn st-btn-sm st-btn-tonal"
                     style={{ marginTop: 8 }}
                     onClick={() => void copyText(offerSession.encodedOffer)}
                   >
-                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    <MsIcon name={copied ? 'check' : 'content_copy'} size={15} />
                     {copied ? 'Copied!' : 'Copy Offer Code'}
                   </button>
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
-                    Step B: Paste Answer Code returned by the receiving device
+                  <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>
+                    Step B: Paste Answer Code returned by receiver
                   </div>
                   <textarea
-                    className="m3-textarea"
+                    className="st-textarea"
                     placeholder="Paste AITHER1:... answer code here"
                     value={answerInput}
                     onChange={(e) => setAnswerInput(e.target.value)}
@@ -187,7 +199,7 @@ export function DirectPairModal({
 
                 <button
                   type="button"
-                  className="m3-btn m3-btn-filled"
+                  className="st-btn st-btn-primary"
                   disabled={busy || !answerInput.trim()}
                   onClick={() => void handleCompleteOffer()}
                 >
@@ -201,11 +213,11 @@ export function DirectPairModal({
             {!generatedAnswer ? (
               <>
                 <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>
                     Paste Offer Code from the sending device
                   </div>
                   <textarea
-                    className="m3-textarea"
+                    className="st-textarea"
                     placeholder="Paste AITHER1:... offer code here"
                     value={offerInput}
                     onChange={(e) => setOfferInput(e.target.value)}
@@ -214,7 +226,7 @@ export function DirectPairModal({
 
                 <button
                   type="button"
-                  className="m3-btn m3-btn-filled"
+                  className="st-btn st-btn-primary"
                   disabled={busy || !offerInput.trim()}
                   onClick={() => void handleJoinOffer()}
                 >
@@ -224,26 +236,22 @@ export function DirectPairModal({
             ) : (
               <>
                 <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <QrCodeSvg value={generatedAnswer.encodedAnswer} size={185} />
+                  <QrCodeSvg value={generatedAnswer.encodedAnswer} size={180} />
                 </div>
-                <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                  Send this Answer Code back to {generatedAnswer.remoteAlias} to start receiving:
+                <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                  Send this Answer Code back to {generatedAnswer.remoteAlias}:
                 </div>
-                <textarea
-                  readOnly
-                  className="m3-textarea"
-                  value={generatedAnswer.encodedAnswer}
-                />
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <textarea readOnly className="st-textarea" value={generatedAnswer.encodedAnswer} />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    className="m3-btn m3-btn-tonal"
+                    className="st-btn st-btn-tonal"
                     onClick={() => void copyText(generatedAnswer.encodedAnswer)}
                   >
-                    {copied ? <Check size={14} /> : <Copy size={14} />}
+                    <MsIcon name={copied ? 'check' : 'content_copy'} size={15} />
                     {copied ? 'Copied!' : 'Copy Answer Code'}
                   </button>
-                  <button type="button" className="m3-btn m3-btn-filled" onClick={onClose}>
+                  <button type="button" className="st-btn st-btn-primary" onClick={onClose}>
                     Done — Wait for Transfer
                   </button>
                 </div>

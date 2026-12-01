@@ -1,28 +1,36 @@
-import {
-  Archive,
-  CheckCircle2,
-  Clock,
-  File as FileIcon,
-  FileText,
-  Film,
-  Image as ImageIcon,
-  Laptop,
-  Music,
-  PauseCircle,
-  ShieldAlert,
-  Smartphone,
-  Tablet,
-  XCircle,
-} from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import type { DeviceType, TransferStatus } from '../types/protocol';
 import { getFileCategory } from '../utils/sanitize';
 
+export function MsIcon({
+  name,
+  size = 20,
+  className = '',
+}: {
+  name: string;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`ms-icon ${className}`}
+      style={{ fontSize: size }}
+      aria-hidden="true"
+    >
+      {name}
+    </span>
+  );
+}
+
+export function deviceMsIconName(type: DeviceType): string {
+  if (type === 'mobile') return 'phone_iphone';
+  if (type === 'tablet') return 'tablet_mac';
+  return 'laptop_mac';
+}
+
 export function DeviceIcon({ type, size = 22 }: { type: DeviceType; size?: number }) {
-  if (type === 'mobile') return <Smartphone size={size} />;
-  if (type === 'tablet') return <Tablet size={size} />;
-  return <Laptop size={size} />;
+  return <MsIcon name={deviceMsIconName(type)} size={size} />;
 }
 
 export function FileCategoryBadge({
@@ -35,52 +43,25 @@ export function FileCategoryBadge({
   previewUrl?: string;
 }) {
   if (previewUrl) {
-    return <img src={previewUrl} alt={name} className="file-thumb" />;
+    return <img src={previewUrl} alt={name} className="st-file-thumb" />;
   }
   const cat = getFileCategory(name, mimeType);
-  const styleMap: Record<
-    ReturnType<typeof getFileCategory>,
-    { bg: string; fg: string; icon: React.ReactNode }
-  > = {
-    image: {
-      bg: 'var(--md-sys-color-tertiary-container)',
-      fg: 'var(--md-sys-color-on-tertiary-container)',
-      icon: <ImageIcon size={20} />,
-    },
-    video: {
-      bg: 'var(--md-sys-color-primary-container)',
-      fg: 'var(--md-sys-color-on-primary-container)',
-      icon: <Film size={20} />,
-    },
-    audio: {
-      bg: 'var(--md-sys-color-secondary-container)',
-      fg: 'var(--md-sys-color-on-secondary-container)',
-      icon: <Music size={20} />,
-    },
-    archive: {
-      bg: 'var(--md-sys-color-warning-container)',
-      fg: 'var(--md-sys-color-on-warning-container)',
-      icon: <Archive size={20} />,
-    },
-    document: {
-      bg: 'var(--md-sys-color-success-container)',
-      fg: 'var(--md-sys-color-on-success-container)',
-      icon: <FileText size={20} />,
-    },
-    other: {
-      bg: 'var(--md-sys-color-surface-container-highest)',
-      fg: 'var(--md-sys-color-on-surface-variant)',
-      icon: <FileIcon size={20} />,
-    },
-  };
+  const iconName =
+    cat === 'image'
+      ? 'image'
+      : cat === 'video'
+        ? 'movie'
+        : cat === 'audio'
+          ? 'music_note'
+          : cat === 'archive'
+            ? 'folder_zip'
+            : cat === 'document'
+              ? 'description'
+              : 'draft';
 
-  const entry = styleMap[cat];
   return (
-    <div
-      className="file-cat-icon"
-      style={{ backgroundColor: entry.bg, color: entry.fg }}
-    >
-      {entry.icon}
+    <div className="st-file-icon">
+      <MsIcon name={iconName} size={20} />
     </div>
   );
 }
@@ -93,19 +74,22 @@ export function ExpressiveProgressBar({
   status: TransferStatus;
 }) {
   const clamped = Math.max(0, Math.min(100, percent));
-  const fillClass =
-    status === 'completed'
-      ? 'completed'
-      : status === 'paused'
-        ? 'paused'
-        : status === 'failed' || status === 'interrupted' || status === 'rejected' || status === 'cancelled'
-          ? 'failed'
-          : 'animating';
+  const isFailed =
+    status === 'failed' ||
+    status === 'interrupted' ||
+    status === 'rejected' ||
+    status === 'cancelled';
 
   return (
-    <div className="m3-progress-track" role="progressbar" aria-valuenow={Math.round(clamped)} aria-valuemin={0} aria-valuemax={100}>
+    <div
+      className="st-progress-track"
+      role="progressbar"
+      aria-valuenow={Math.round(clamped)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
       <div
-        className={`m3-progress-fill ${fillClass}`}
+        className={`st-progress-fill ${isFailed ? 'failed' : ''}`}
         style={{ width: `${clamped}%` }}
       />
     </div>
@@ -116,59 +100,204 @@ export function StatusPill({ status }: { status: TransferStatus }) {
   switch (status) {
     case 'completed':
       return (
-        <span className="m3-pill m3-pill-success">
-          <CheckCircle2 size={14} /> Completed
+        <span className="st-pill-tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: 'var(--md-sys-color-primary)',
+            }}
+          />
+          Completed
         </span>
       );
     case 'transferring':
       return (
-        <span className="m3-pill m3-pill-primary">
-          <Clock size={14} /> Transferring
+        <span className="st-pill st-pill-dark">
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: 'var(--md-sys-color-on-primary)',
+            }}
+          />
+          Transferring
         </span>
       );
     case 'awaiting_approval':
       return (
-        <span className="m3-pill m3-pill-warning">
-          <Clock size={14} /> Waiting Approval
+        <span className="st-pill">
+          <MsIcon name="hourglass_top" size={14} /> Waiting Approval
         </span>
       );
     case 'connecting':
       return (
-        <span className="m3-pill">
-          <Clock size={14} /> Connecting
+        <span className="st-pill">
+          <MsIcon name="sync" size={14} /> Connecting
         </span>
       );
     case 'paused':
       return (
-        <span className="m3-pill m3-pill-warning">
-          <PauseCircle size={14} /> Paused
+        <span className="st-pill">
+          <MsIcon name="pause" size={14} /> Paused
         </span>
       );
     case 'interrupted':
       return (
-        <span className="m3-pill m3-pill-error">
-          <ShieldAlert size={14} /> Interrupted
+        <span className="st-pill-error" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: 'var(--md-sys-color-error)',
+            }}
+          />
+          Interrupted
         </span>
       );
     case 'rejected':
-      return (
-        <span className="m3-pill m3-pill-error">
-          <XCircle size={14} /> Declined
-        </span>
-      );
+      return <span className="st-pill-error">Declined</span>;
     case 'cancelled':
-      return (
-        <span className="m3-pill">
-          <XCircle size={14} /> Cancelled
-        </span>
-      );
+      return <span className="st-pill-tag">Cancelled</span>;
     case 'failed':
       return (
-        <span className="m3-pill m3-pill-error">
-          <XCircle size={14} /> Failed
+        <span className="st-pill-error" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: 'var(--md-sys-color-error)',
+            }}
+          />
+          Failed
         </span>
       );
   }
+}
+
+/**
+ * Stitch Monochrome Illustration 03: Tilted document pages flanking a central folder with upward arrow.
+ */
+export function UploadIllustrationSvg() {
+  return (
+    <svg
+      width="220"
+      height="136"
+      viewBox="0 0 220 136"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Left tilted document */}
+      <g transform="rotate(-11 46 70)">
+        <rect
+          x="22"
+          y="40"
+          width="46"
+          height="58"
+          rx="8"
+          fill="var(--md-sys-color-surface-container-lowest)"
+          stroke="var(--md-sys-color-primary)"
+          strokeWidth="2.5"
+        />
+        <line
+          x1="33"
+          y1="56"
+          x2="55"
+          y2="56"
+          stroke="var(--md-sys-color-outline)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      </g>
+      {/* Right tilted document */}
+      <g transform="rotate(9 174 68)">
+        <rect
+          x="152"
+          y="38"
+          width="46"
+          height="58"
+          rx="8"
+          fill="var(--md-sys-color-surface-container-lowest)"
+          stroke="var(--md-sys-color-primary)"
+          strokeWidth="2.5"
+        />
+        <line
+          x1="163"
+          y1="54"
+          x2="185"
+          y2="54"
+          stroke="var(--md-sys-color-outline)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      </g>
+      {/* Central folder outline */}
+      <path
+        d="M66 36C66 31.5817 69.5817 28 74 28H93.3726C95.4943 28 97.5292 28.8429 99.0294 30.3431L104.686 36H146C150.418 36 154 39.5817 154 44V100C154 104.418 150.418 108 146 108H74C69.5817 108 66 104.418 66 100V36Z"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      {/* Upward transfer circle */}
+      <circle cx="110" cy="68" r="24" fill="var(--md-sys-color-primary)" />
+      <path
+        d="M110 80V57M110 57L101 66M110 57L119 66"
+        stroke="var(--md-sys-color-on-primary)"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Stitch Monochrome Illustration 00: Local Activity Archive Clock + Speed bars + Check badge.
+ */
+export function HistoryClockIllustrationSvg() {
+  return (
+    <svg
+      width="84"
+      height="84"
+      viewBox="0 0 100 100"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <rect x="6" y="42" width="16" height="3" rx="1.5" fill="var(--md-sys-color-outline-variant)" />
+      <rect x="2" y="50" width="20" height="3.5" rx="1.75" fill="var(--md-sys-color-primary)" />
+      <rect x="8" y="58" width="14" height="3" rx="1.5" fill="var(--md-sys-color-outline-variant)" />
+      <circle
+        cx="56"
+        cy="48"
+        r="32"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M56 26V49H72"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="76" cy="68" r="14" fill="var(--md-sys-color-primary)" />
+      <path
+        d="M70 68L74 72L82 64"
+        stroke="var(--md-sys-color-on-primary)"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 export function QrCodeSvg({
@@ -187,7 +316,7 @@ export function QrCodeSvg({
       width: size,
       margin: 2,
       color: {
-        dark: '#1b1b22',
+        dark: '#000000',
         light: '#ffffff',
       },
     })
@@ -208,11 +337,11 @@ export function QrCodeSvg({
         style={{
           width: size,
           height: size,
-          borderRadius: 16,
+          borderRadius: 12,
           background: '#fff',
           display: 'grid',
           placeItems: 'center',
-          color: '#1b1b22',
+          color: '#1c1b1f',
           fontSize: '0.8rem',
         }}
       >
@@ -226,13 +355,12 @@ export function QrCodeSvg({
       style={{
         width: size,
         height: size,
-        borderRadius: 18,
+        borderRadius: 14,
         overflow: 'hidden',
         background: '#ffffff',
         padding: 8,
-        boxShadow: 'var(--md-shadow-sm)',
+        border: '1px solid var(--md-sys-color-outline-variant)',
       }}
-      // SVG string generated strictly by local qrcode package
       dangerouslySetInnerHTML={{ __html: svgMarkup }}
     />
   );

@@ -1,343 +1,824 @@
-import {
-  Activity,
-  ArrowDownLeft,
-  ArrowUpRight,
-  Download,
-  History,
-  Pause,
-  Play,
-  RotateCcw,
-  Trash2,
-  X,
-} from 'lucide-react';
-import type { ActiveTransfer, TransferHistoryEntry } from '../types/protocol';
+import { useEffect, useRef, useState } from 'react';
+import type { PendingIncomingOffer } from '../state/useAitherStore';
+import type { ActiveTransfer, PeerInfo } from '../types/protocol';
 import { formatBytes, formatEta, formatSpeed } from '../utils/sanitize';
-import { ExpressiveProgressBar, StatusPill } from './MaterialComponents';
+import {
+  ExpressiveProgressBar,
+  FileCategoryBadge,
+  MsIcon,
+  StatusPill,
+  deviceMsIconName,
+} from './MaterialComponents';
 
 interface TransfersViewProps {
+  localPeer: PeerInfo;
   activeTransfers: ActiveTransfer[];
-  history: TransferHistoryEntry[];
+  incomingOffers: PendingIncomingOffer[];
+  onOpenOfferModal: () => void;
   onPause: (id: string) => void;
   onResume: (id: string) => void;
   onCancel: (id: string) => void;
   onRetry: (transfer: ActiveTransfer) => void;
   onDismiss: (id: string) => void;
   onDownloadFile: (file: ActiveTransfer['files'][number]) => void;
-  onClearHistory: () => void;
+  onDownloadZip: (transfer: ActiveTransfer, onProgress?: (pct: number) => void) => Promise<void>;
+  onGoToSend: () => void;
 }
 
 export function TransfersView({
+  localPeer,
   activeTransfers,
-  history,
+  incomingOffers,
+  onOpenOfferModal,
   onPause,
   onResume,
   onCancel,
   onRetry,
   onDismiss,
   onDownloadFile,
-  onClearHistory,
+  onDownloadZip,
+  onGoToSend,
 }: TransfersViewProps) {
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [zipBusyId, setZipBusyId] = useState<string | null>(null);
+  const [zipProgress, setZipProgress] = useState(0);
+  const peakSpeedRef = useRef<Map<string, number>>(new Map());
+
+  const focusedTransfer =
+    activeTransfers.find((t) => t.transferId === focusedId) ?? activeTransfers[0] ?? null;
+
+  useEffect(() => {
+    if (!focusedTransfer) return;
+    const prev = peakSpeedRef.current.get(focusedTransfer.transferId) ?? 0;
+    if (focusedTransfer.speedBytesPerSec > prev) {
+      peakSpeedRef.current.set(focusedTransfer.transferId, focusedTransfer.speedBytesPerSec);
+    }
+  }, [focusedTransfer]);
+
+  const handleZip = async (tx: ActiveTransfer) => {
+    setZipBusyId(tx.transferId);
+    setZipProgress(0);
+    try {
+      await onDownloadZip(tx, setZipProgress);
+    } finally {
+      setZipBusyId(null);
+      setZipProgress(0);
+    }
+  };
+
+  const pct =
+    focusedTransfer && focusedTransfer.totalBytes > 0
+      ? Math.min(100, Math.round((focusedTransfer.transferredBytes / focusedTransfer.totalBytes) * 100))
+      : focusedTransfer
+        ? 100
+        : 0;
+  const circumference = 2 * Math.PI * 70; // 439.82
+  const dashOffset = circumference - (pct / 100) * circumference;
+
+  const activeFile = focusedTransfer
+    ? focusedTransfer.files.find((f) => f.status === 'active') ??
+      focusedTransfer.files.find((f) => f.status === 'pending') ??
+      focusedTransfer.files[focusedTransfer.files.length - 1] ??
+      null
+    : null;
+
+  const remainingFiles = focusedTransfer
+    ? focusedTransfer.files.filter((f) => !activeFile || f.fileIndex !== activeFile.fileIndex)
+    : [];
+
+  const peakBps = focusedTransfer
+    ? Math.max(
+        focusedTransfer.speedBytesPerSec,
+        peakSpeedRef.current.get(focusedTransfer.transferId) ?? 0,
+      )
+    : 0;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Live Session Transfers */}
-      <section className="m3-card m3-card-elevated">
-        <div className="section-header">
+      {/* Incoming Offer Banner */}
+      {incomingOffers.length > 0 && (
+        <div
+          className="st-card"
+          style={{
+            background: 'var(--md-sys-color-primary)',
+            color: 'var(--md-sys-color-on-primary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
           <div>
-            <h2 className="section-title">
-              <Activity size={20} style={{ color: 'var(--md-sys-color-primary)' }} />
-              Live Session Transfers
-            </h2>
-            <p className="section-subtitle">
-              Real-time upload and download streams across all connected devices
-            </p>
+            <div style={{ fontWeight: 600, fontSize: '1rem' }}>
+              {incomingOffers.length} Incoming Transfer Request
+              {incomingOffers.length === 1 ? '' : 's'} Waiting Approval
+            </div>
+            <div style={{ fontSize: '0.82rem', opacity: 0.85 }}>
+              From {incomingOffers[0]!.offer.peer.alias} ·{' '}
+              {formatBytes(incomingOffers[0]!.offer.totalBytes)}
+            </div>
           </div>
+          <button
+            type="button"
+            className="st-btn st-btn-tonal"
+            onClick={onOpenOfferModal}
+          >
+            Review & Accept
+          </button>
         </div>
+      )}
 
-        {activeTransfers.length === 0 ? (
+      {/* Session Switcher Pills when multiple transfers exist */}
+      {activeTransfers.length > 1 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {activeTransfers.map((tx) => {
+            const isActive = tx.transferId === focusedTransfer?.transferId;
+            return (
+              <button
+                key={tx.transferId}
+                type="button"
+                className={`st-btn st-btn-sm st-btn-pill ${isActive ? 'st-btn-primary' : 'st-btn-tonal'}`}
+                onClick={() => setFocusedId(tx.transferId)}
+              >
+                <MsIcon name={tx.direction === 'send' ? 'arrow_upward' : 'arrow_downward'} size={14} />
+                <span>
+                  {tx.direction === 'send' ? 'To' : 'From'} {tx.peer.alias}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {!focusedTransfer ? (
+        <section className="st-card st-card-lg" style={{ textAlign: 'center', padding: '48px 24px' }}>
           <div
             style={{
-              padding: '28px 16px',
-              textAlign: 'center',
-              color: 'var(--md-sys-color-on-surface-variant)',
-              fontSize: '0.9rem',
+              width: 60,
+              height: 60,
+              borderRadius: '50%',
+              background: 'var(--md-sys-color-surface-container)',
+              margin: '0 auto 14px',
+              display: 'grid',
+              placeItems: 'center',
             }}
           >
-            No active transfers in this session.
+            <MsIcon name="swap_horiz" size={28} />
           </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {activeTransfers.map((tx) => {
-              const pct =
-                tx.totalBytes > 0 ? Math.min(100, (tx.transferredBytes / tx.totalBytes) * 100) : 100;
-              const isLive =
-                tx.status === 'connecting' ||
-                tx.status === 'awaiting_approval' ||
-                tx.status === 'transferring' ||
-                tx.status === 'paused';
-
-              return (
+          <h2 className="st-headline-md" style={{ marginBottom: 6 }}>
+            No Active Transfers
+          </h2>
+          <p
+            style={{
+              margin: '0 auto 20px',
+              maxWidth: 440,
+              fontSize: '0.9rem',
+              color: 'var(--md-sys-color-on-surface-variant)',
+            }}
+          >
+            When you send files or accept an incoming LAN stream, live telemetry, chunk throughput,
+            and downloads appear here.
+          </p>
+          <button type="button" className="st-btn st-btn-primary" onClick={onGoToSend}>
+            <MsIcon name="add_circle" size={18} />
+            <span>Start New Transfer</span>
+          </button>
+        </section>
+      ) : (
+        <>
+          {/* Top Node Connectivity Ribbon (Stitch Active Transfer) */}
+          <section className="st-card">
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 20,
+              }}
+            >
+              {/* Local Node */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
-                  key={tx.transferId}
                   style={{
-                    padding: 16,
-                    borderRadius: 'var(--md-shape-lg)',
+                    width: 48,
+                    height: 48,
+                    borderRadius: 12,
                     background: 'var(--md-sys-color-surface-container)',
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  <MsIcon name={deviceMsIconName(localPeer.deviceType)} size={24} />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontWeight: 600 }}>{localPeer.alias}</span>
+                    <span className="st-pill-tag mono" style={{ fontSize: '0.64rem', padding: '2px 6px' }}>
+                      YOU
+                    </span>
+                  </div>
+                  <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)' }}>
+                    {localPeer.os} · {localPeer.browser}
+                  </div>
+                </div>
+              </div>
+
+              {/* P2P Pipeline Graphic */}
+              <div style={{ flex: '1 1 280px', maxWidth: 520 }}>
+                <div
+                  className="mono"
+                  style={{
                     display: 'flex',
-                    flexDirection: 'column',
-                    gap: 10,
+                    justifyContent: 'space-between',
+                    fontSize: '0.72rem',
+                    color: 'var(--md-sys-color-outline)',
+                    marginBottom: 6,
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span className="stitch-brand-dot" />
+                    {focusedTransfer.status === 'transferring'
+                      ? 'Direct P2P Link Active'
+                      : focusedTransfer.status.replace('_', ' ')}
+                  </span>
+                  <span style={{ color: 'var(--md-sys-color-on-surface)', fontWeight: 600 }}>
+                    {formatSpeed(focusedTransfer.speedBytesPerSec)}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    position: 'relative',
+                    height: 34,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                 >
                   <div
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      flexWrap: 'wrap',
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      height: 4,
+                      borderRadius: 9999,
+                      background: 'var(--md-sys-color-surface-container-highest)',
                     }}
+                  />
+                  <div
+                    className="st-pill st-pill-dark mono"
+                    style={{ position: 'relative', zIndex: 2, fontSize: '0.68rem', letterSpacing: '0.06em' }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div
+                    <MsIcon name="lock" size={14} />
+                    <span>
+                      DTLS LAN {focusedTransfer.direction === 'send' ? '→' : '←'}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className="mono"
+                  style={{
+                    textAlign: 'center',
+                    fontSize: '0.7rem',
+                    color: 'var(--md-sys-color-outline)',
+                    marginTop: 4,
+                  }}
+                >
+                  Route: {focusedTransfer.iceRoute.toUpperCase()} · SAS {focusedTransfer.verificationCode}
+                </div>
+              </div>
+
+              {/* Remote Node */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontWeight: 600 }}>{focusedTransfer.peer.alias}</div>
+                  <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)' }}>
+                    {focusedTransfer.peer.os} · {focusedTransfer.peer.browser}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 12,
+                    background: 'var(--md-sys-color-primary)',
+                    color: 'var(--md-sys-color-on-primary)',
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  <MsIcon name={deviceMsIconName(focusedTransfer.peer.deviceType)} size={24} />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Central Bento Transfer Grid: Circular Telemetry Gauge (7) + File Stream & Queue (5) */}
+          <div className="st-grid-12">
+            {/* Left Column */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              {/* Circular Telemetry Hero Card */}
+              <section className="st-card st-card-lg">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    marginBottom: 24,
+                  }}
+                >
+                  <StatusPill status={focusedTransfer.status} />
+                  <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--md-sys-color-outline)' }}>
+                    Transferred: {formatBytes(focusedTransfer.transferredBytes)} /{' '}
+                    {formatBytes(focusedTransfer.totalBytes)}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 32,
+                    marginBottom: 24,
+                  }}
+                >
+                  {/* 192px Radial Progress Ring */}
+                  <div style={{ position: 'relative', width: 192, height: 192, flexShrink: 0 }}>
+                    <svg
+                      width="192"
+                      height="192"
+                      viewBox="0 0 160 160"
+                      style={{ transform: 'rotate(-90deg)' }}
+                    >
+                      <circle
+                        cx="80"
+                        cy="80"
+                        r="70"
+                        fill="transparent"
+                        stroke="var(--md-sys-color-surface-container)"
+                        strokeWidth="10"
+                      />
+                      <circle
+                        cx="80"
+                        cy="80"
+                        r="70"
+                        fill="transparent"
+                        stroke="var(--md-sys-color-primary)"
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={dashOffset}
+                        style={{ transition: 'stroke-dashoffset 220ms ease-out' }}
+                      />
+                    </svg>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <span
                         style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 12,
-                          background:
-                            tx.direction === 'send'
-                              ? 'var(--md-sys-color-primary-container)'
-                              : 'var(--md-sys-color-secondary-container)',
-                          color:
-                            tx.direction === 'send'
-                              ? 'var(--md-sys-color-on-primary-container)'
-                              : 'var(--md-sys-color-on-secondary-container)',
-                          display: 'grid',
-                          placeItems: 'center',
+                          fontSize: '2.75rem',
+                          fontWeight: 700,
+                          lineHeight: 1,
+                          letterSpacing: '-0.03em',
                         }}
                       >
-                        {tx.direction === 'send' ? (
-                          <ArrowUpRight size={18} />
-                        ) : (
-                          <ArrowDownLeft size={18} />
-                        )}
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 750 }}>
-                          {tx.direction === 'send' ? 'Sent to' : 'Received from'} {tx.peer.alias}
-                        </div>
-                        <div
-                          className="mono"
-                          style={{ fontSize: '0.77rem', color: 'var(--md-sys-color-on-surface-variant)' }}
-                        >
-                          {tx.files.length} file{tx.files.length === 1 ? '' : 's'} ·{' '}
-                          {formatBytes(tx.transferredBytes)} / {formatBytes(tx.totalBytes)} · Route:{' '}
-                          {tx.iceRoute}
-                        </div>
-                      </div>
+                        {pct}%
+                      </span>
+                      <span className="st-eyebrow mono" style={{ marginTop: 4 }}>
+                        Completed
+                      </span>
                     </div>
+                  </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <StatusPill status={tx.status} />
-                      {tx.direction === 'send' && tx.status === 'transferring' && (
+                  {/* Secondary Telemetry + Controls */}
+                  <div style={{ flex: '1 1 220px', maxWidth: 320 }}>
+                    <span className="st-eyebrow" style={{ display: 'block', marginBottom: 4 }}>
+                      Time Estimation
+                    </span>
+                    <div style={{ fontSize: '1.85rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
+                      {focusedTransfer.status === 'completed'
+                        ? 'Finished'
+                        : focusedTransfer.status === 'transferring'
+                          ? `~${formatEta(focusedTransfer.etaSeconds)}`
+                          : focusedTransfer.status.replace('_', ' ')}
+                    </div>
+                    <p
+                      style={{
+                        margin: '8px 0 16px',
+                        fontSize: '0.86rem',
+                        lineHeight: 1.5,
+                        color: 'var(--md-sys-color-on-surface-variant)',
+                      }}
+                    >
+                      {focusedTransfer.errorMessage
+                        ? focusedTransfer.errorMessage
+                        : 'Streaming directly over encrypted local WebRTC data channels with SHA-256 verification.'}
+                    </p>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {focusedTransfer.direction === 'send' &&
+                        focusedTransfer.status === 'transferring' && (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-primary"
+                            onClick={() => onPause(focusedTransfer.transferId)}
+                          >
+                            <MsIcon name="pause" size={16} /> Pause Session
+                          </button>
+                        )}
+                      {focusedTransfer.direction === 'send' &&
+                        focusedTransfer.status === 'paused' && (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-primary"
+                            onClick={() => onResume(focusedTransfer.transferId)}
+                          >
+                            <MsIcon name="play_arrow" size={16} /> Resume Session
+                          </button>
+                        )}
+                      {(focusedTransfer.status === 'connecting' ||
+                        focusedTransfer.status === 'awaiting_approval' ||
+                        focusedTransfer.status === 'transferring' ||
+                        focusedTransfer.status === 'paused') ? (
                         <button
                           type="button"
-                          className="m3-icon-btn"
-                          onClick={() => onPause(tx.transferId)}
-                          title="Pause"
+                          className="st-btn st-btn-tonal"
+                          onClick={() => onCancel(focusedTransfer.transferId)}
                         >
-                          <Pause size={15} />
-                        </button>
-                      )}
-                      {tx.direction === 'send' && tx.status === 'paused' && (
-                        <button
-                          type="button"
-                          className="m3-icon-btn"
-                          onClick={() => onResume(tx.transferId)}
-                          title="Resume"
-                        >
-                          <Play size={15} />
-                        </button>
-                      )}
-                      {isLive ? (
-                        <button
-                          type="button"
-                          className="m3-icon-btn"
-                          onClick={() => onCancel(tx.transferId)}
-                          title="Cancel"
-                        >
-                          <X size={15} />
+                          Cancel
                         </button>
                       ) : (
                         <>
-                          {tx.direction === 'send' &&
-                            (tx.status === 'failed' || tx.status === 'interrupted') && (
+                          {focusedTransfer.direction === 'send' &&
+                            (focusedTransfer.status === 'failed' ||
+                              focusedTransfer.status === 'interrupted') && (
                               <button
                                 type="button"
-                                className="m3-btn m3-btn-sm m3-btn-tonal"
-                                onClick={() => onRetry(tx)}
+                                className="st-btn st-btn-primary"
+                                onClick={() => onRetry(focusedTransfer)}
                               >
-                                <RotateCcw size={14} /> Retry
+                                <MsIcon name="refresh" size={16} /> Retry Transfer
                               </button>
                             )}
                           <button
                             type="button"
-                            className="m3-icon-btn"
-                            onClick={() => onDismiss(tx.transferId)}
-                            title="Dismiss"
+                            className="st-btn st-btn-tonal"
+                            onClick={() => onDismiss(focusedTransfer.transferId)}
                           >
-                            <X size={15} />
+                            Dismiss
                           </button>
                         </>
                       )}
                     </div>
                   </div>
-
-                  <ExpressiveProgressBar percent={pct} status={tx.status} />
-
-                  <div
-                    className="mono"
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      fontSize: '0.78rem',
-                      color: 'var(--md-sys-color-on-surface-variant)',
-                    }}
-                  >
-                    <span>
-                      {pct.toFixed(1)}% · {formatSpeed(tx.speedBytesPerSec)}
-                    </span>
-                    <span>
-                      {tx.status === 'transferring'
-                        ? `ETA ${formatEta(tx.etaSeconds)}`
-                        : tx.errorMessage ?? ''}
-                    </span>
-                  </div>
-
-                  {tx.direction === 'receive' &&
-                    tx.status === 'completed' &&
-                    tx.files.some((f) => f.downloadUrl) && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-                        {tx.files
-                          .filter((f) => f.downloadUrl)
-                          .map((f) => (
-                            <button
-                              key={f.fileIndex}
-                              type="button"
-                              className="m3-btn m3-btn-sm m3-btn-tonal"
-                              onClick={() => onDownloadFile(f)}
-                            >
-                              <Download size={13} /> {f.name}
-                            </button>
-                          ))}
-                      </div>
-                    )}
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
 
-      {/* Persisted Transfer History */}
-      <section className="m3-card">
-        <div className="section-header">
-          <div>
-            <h2 className="section-title">
-              <History size={20} style={{ color: 'var(--md-sys-color-secondary)' }} />
-              Transfer History
-            </h2>
-            <p className="section-subtitle">
-              Saved locally in browser IndexedDB (never uploaded to any server)
-            </p>
-          </div>
-          {history.length > 0 && (
-            <button
-              type="button"
-              className="m3-btn m3-btn-sm m3-btn-outlined"
-              onClick={onClearHistory}
-            >
-              <Trash2 size={14} /> Clear History
-            </button>
-          )}
-        </div>
-
-        {history.length === 0 ? (
-          <div
-            style={{
-              padding: '28px 16px',
-              textAlign: 'center',
-              color: 'var(--md-sys-color-on-surface-variant)',
-              fontSize: '0.9rem',
-            }}
-          >
-            Completed, rejected, or interrupted transfers will appear here.
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {history.map((entry) => (
-              <div key={entry.transferId} className="file-row" style={{ padding: '12px 14px' }}>
+                {/* 3 Telemetry Readouts */}
                 <div
-                  className="file-cat-icon"
+                  className="st-grid-3"
                   style={{
-                    background:
-                      entry.direction === 'send'
-                        ? 'var(--md-sys-color-primary-container)'
-                        : 'var(--md-sys-color-secondary-container)',
-                    color:
-                      entry.direction === 'send'
-                        ? 'var(--md-sys-color-on-primary-container)'
-                        : 'var(--md-sys-color-on-secondary-container)',
+                    paddingTop: 18,
+                    borderTop: '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent)',
                   }}
                 >
-                  {entry.direction === 'send' ? (
-                    <ArrowUpRight size={18} />
-                  ) : (
-                    <ArrowDownLeft size={18} />
-                  )}
+                  <div className="st-subcard">
+                    <span className="st-eyebrow">Current Speed</span>
+                    <div className="mono" style={{ fontSize: '1.05rem', fontWeight: 600, marginTop: 4 }}>
+                      {formatSpeed(focusedTransfer.speedBytesPerSec)}
+                    </div>
+                  </div>
+                  <div className="st-subcard">
+                    <span className="st-eyebrow">Peak Throughput</span>
+                    <div className="mono" style={{ fontSize: '1.05rem', fontWeight: 600, marginTop: 4 }}>
+                      {formatSpeed(peakBps)}
+                    </div>
+                  </div>
+                  <div className="st-subcard">
+                    <span className="st-eyebrow">Payload Integrity</span>
+                    <div
+                      className="mono"
+                      style={{
+                        fontSize: '0.86rem',
+                        fontWeight: 600,
+                        marginTop: 6,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <MsIcon name="verified" size={15} />
+                      <span>SHA-256 Active</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Minimal P2P Illustration Card */}
+              <section
+                className="st-card"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 16,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div
+                      style={{
+                        width: 40,
+                        height: 64,
+                        borderRadius: 10,
+                        border: '2px solid var(--md-sys-color-primary)',
+                        background: 'var(--md-sys-color-surface-container-lowest)',
+                        padding: 4,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '100%',
+                          height: 40,
+                          borderRadius: 5,
+                          background: 'var(--md-sys-color-surface-container)',
+                        }}
+                      />
+                      <div
+                        style={{
+                          width: 5,
+                          height: 5,
+                          borderRadius: '50%',
+                          background: 'var(--md-sys-color-primary)',
+                        }}
+                      />
+                    </div>
+
+                    <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--md-sys-color-outline)' }}>
+                      --
+                    </span>
+                    <div
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        background: 'var(--md-sys-color-primary)',
+                        color: 'var(--md-sys-color-on-primary)',
+                        display: 'grid',
+                        placeItems: 'center',
+                      }}
+                    >
+                      <MsIcon name="arrow_forward" size={15} />
+                    </div>
+                    <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--md-sys-color-outline)' }}>
+                      --
+                    </span>
+
+                    <div
+                      style={{
+                        width: 40,
+                        height: 64,
+                        borderRadius: 10,
+                        background: 'var(--md-sys-color-primary)',
+                        padding: 4,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '100%',
+                          height: 40,
+                          borderRadius: 5,
+                          background: 'var(--md-sys-color-inverse-surface)',
+                        }}
+                      />
+                      <div
+                        style={{
+                          width: 5,
+                          height: 5,
+                          borderRadius: '50%',
+                          background: 'var(--md-sys-color-on-primary)',
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Direct Peer Stream</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--md-sys-color-outline)' }}>
+                      Zero cloud intermediaries · Browser-to-browser data channel
+                    </div>
+                  </div>
                 </div>
 
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
-                    {entry.fileSummary}
-                  </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <span className="st-pill-tag mono">Route: {focusedTransfer.iceRoute}</span>
+                  <span className="st-pill-tag mono">SAS: {focusedTransfer.verificationCode}</span>
+                </div>
+              </section>
+            </div>
+
+            {/* Right Column: Active File Stream + Queue */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              {activeFile && (
+                <section className="st-card">
                   <div
                     style={{
-                      fontSize: '0.78rem',
-                      color: 'var(--md-sys-color-on-surface-variant)',
-                      marginTop: 2,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 14,
                     }}
                   >
-                    {entry.direction === 'send' ? 'To' : 'From'} {entry.peerAlias} ({entry.peerOs} ·{' '}
-                    {entry.peerBrowser}) ·{' '}
-                    <span className="mono">
-                      {formatBytes(entry.totalBytes)} · {formatSpeed(entry.averageSpeedBps)}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: '0.9rem' }}>
+                      <MsIcon name="play_circle" size={18} />
+                      {focusedTransfer.status === 'completed' ? 'Latest File' : 'Currently Transmitting'}
+                    </span>
+                    <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)' }}>
+                      File {activeFile.fileIndex + 1} of {focusedTransfer.files.length}
                     </span>
                   </div>
-                </div>
 
+                  <div className="st-subcard" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <FileCategoryBadge name={activeFile.name} mimeType={activeFile.mimeType} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            fontSize: '0.94rem',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {activeFile.name}
+                        </div>
+                        <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)' }}>
+                          {formatBytes(activeFile.transferredBytes)} of {formatBytes(activeFile.size)} ·{' '}
+                          {activeFile.size > 0
+                            ? `${Math.round((activeFile.transferredBytes / activeFile.size) * 100)}%`
+                            : '100%'}
+                        </div>
+                      </div>
+
+                      {focusedTransfer.direction === 'receive' &&
+                        activeFile.status === 'completed' &&
+                        activeFile.downloadUrl && (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-sm st-btn-primary"
+                            onClick={() => onDownloadFile(activeFile)}
+                          >
+                            <MsIcon name="download" size={15} /> Save
+                          </button>
+                        )}
+                    </div>
+
+                    <ExpressiveProgressBar
+                      percent={
+                        activeFile.size > 0
+                          ? (activeFile.transferredBytes / activeFile.size) * 100
+                          : 100
+                      }
+                      status={focusedTransfer.status}
+                    />
+                  </div>
+
+                  {activeFile.sha256 && (
+                    <div
+                      className="mono"
+                      style={{
+                        marginTop: 12,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        background: 'var(--md-sys-color-surface-container)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: '0.72rem',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <MsIcon name="fingerprint" size={15} />
+                        {activeFile.sha256.slice(0, 12)}...{activeFile.sha256.slice(-8)}
+                      </span>
+                      <span className="st-eyebrow">
+                        {activeFile.verified ? 'SHA-256 Verified' : 'Stream Encrypted'}
+                      </span>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Queue / All Files in Batch */}
+              <section className="st-card">
                 <div
                   style={{
                     display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'flex-end',
-                    gap: 4,
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 14,
                   }}
                 >
-                  <StatusPill status={entry.status} />
-                  <span
-                    className="mono"
-                    style={{ fontSize: '0.7rem', color: 'var(--md-sys-color-on-surface-variant)' }}
-                  >
-                    {new Date(entry.startedAt).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: '0.9rem' }}>
+                    <MsIcon name="queue" size={18} />
+                    {focusedTransfer.files.length > 1 ? 'Batch Files' : 'Batch Summary'}
                   </span>
+
+                  {focusedTransfer.direction === 'receive' &&
+                    focusedTransfer.status === 'completed' &&
+                    focusedTransfer.files.filter((f) => f.downloadUrl || f.opfsFileName).length > 1 && (
+                      <button
+                        type="button"
+                        className="st-btn st-btn-sm st-btn-primary"
+                        disabled={zipBusyId === focusedTransfer.transferId}
+                        onClick={() => void handleZip(focusedTransfer)}
+                      >
+                        <MsIcon name="folder_zip" size={15} />
+                        {zipBusyId === focusedTransfer.transferId
+                          ? `Zipping ${zipProgress}%`
+                          : 'Download All (.zip)'}
+                      </button>
+                    )}
                 </div>
-              </div>
-            ))}
+
+                {remainingFiles.length === 0 ? (
+                  <div
+                    className="st-subcard"
+                    style={{ fontSize: '0.8rem', color: 'var(--md-sys-color-outline)' }}
+                  >
+                    Single-file direct stream — no queued files waiting.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {remainingFiles.map((file) => (
+                      <div key={file.fileIndex} className="st-file-row">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                          <FileCategoryBadge name={file.name} mimeType={file.mimeType} />
+                          <div style={{ minWidth: 0 }}>
+                            <div
+                              style={{
+                                fontWeight: 500,
+                                fontSize: '0.84rem',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {file.name}
+                            </div>
+                            <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--md-sys-color-outline)' }}>
+                              {formatBytes(file.size)}
+                            </div>
+                          </div>
+                        </div>
+
+                        {focusedTransfer.direction === 'receive' &&
+                        file.status === 'completed' &&
+                        file.downloadUrl ? (
+                          <button
+                            type="button"
+                            className="st-btn st-btn-sm st-btn-primary"
+                            onClick={() => onDownloadFile(file)}
+                          >
+                            <MsIcon name="download" size={14} /> Save
+                          </button>
+                        ) : (
+                          <span className="st-pill-tag" style={{ textTransform: 'capitalize' }}>
+                            {file.status}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
           </div>
-        )}
-      </section>
+        </>
+      )}
     </div>
   );
 }
