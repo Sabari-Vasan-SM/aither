@@ -122,7 +122,7 @@ export function SendView({
   const estSeconds = totalBytes > 0 ? Math.max(1, Math.round(totalBytes / (50 * 1024 * 1024))) : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className={stagedFiles.length > 0 ? 'st-send-root st-send-has-sticky' : 'st-send-root'}>
       {/* Top Peer Target Bar (Stitch Destination Node Ribbon) */}
       <div
         className="st-card"
@@ -593,19 +593,14 @@ export function SendView({
 
       {/* Bottom Discovered Peers Selector Strip */}
       <section ref={peersStripRef}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 10,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="st-peers-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span className="st-eyebrow" style={{ color: 'var(--md-sys-color-primary)' }}>
               Discovered Peers on Local Network
             </span>
-            <span className="st-pill mono">{peers.length} detected</span>
+            <span className="st-pill mono" style={{ whiteSpace: 'nowrap' }}>
+              {peers.length} detected
+            </span>
           </div>
           <button
             type="button"
@@ -740,17 +735,28 @@ export function SendView({
               border: '1px solid var(--md-sys-color-outline-variant)',
             }}
           >
-            <div style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <span className="st-eyebrow" style={{ display: 'block', fontSize: '0.62rem' }}>
                 Payload Total
               </span>
-              <span className="mono" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+              <span
+                className="mono"
+                style={{
+                  display: 'block',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {stagedFiles.length} file{stagedFiles.length === 1 ? '' : 's'} · {formatBytes(totalBytes)}
               </span>
             </div>
             <button
               type="button"
               className="st-btn st-btn-primary st-btn-pill"
+              style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
               disabled={!canSend || sending}
               onClick={() => void handleDispatch()}
             >
