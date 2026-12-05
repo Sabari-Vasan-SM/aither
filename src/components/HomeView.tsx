@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type {
   NetworkStatus,
   PeerInfo,
@@ -17,7 +17,6 @@ interface HomeViewProps {
   safariLanUnlocked: boolean;
   history: TransferHistoryEntry[];
   onSelectPeerAndSend: (peerId: string) => void;
-  onAddFilesAndOpenSend: (files: FileList | File[]) => void;
   onToggleAccepting: (val: boolean) => void;
   onTogglePin: (val: boolean) => void;
   onRefreshPeers: () => void;
@@ -35,7 +34,6 @@ export function HomeView({
   safariLanUnlocked,
   history,
   onSelectPeerAndSend,
-  onAddFilesAndOpenSend,
   onToggleAccepting,
   onTogglePin,
   onRefreshPeers,
@@ -43,9 +41,6 @@ export function HomeView({
   onUnlockSafari,
   onGoToHistory,
 }: HomeViewProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const folderInputRef = useRef<HTMLInputElement | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [spinning, setSpinning] = useState(false);
 
   const satelliteSlots = [
@@ -207,153 +202,8 @@ export function HomeView({
         </div>
       </section>
 
-      {/* Primary Dual Cards: Channel 01 Send & Channel 02 Receive */}
-      <section className="st-grid-2">
-        {/* Channel 01: Send Files */}
-        <div
-          className="st-card st-card-lg"
-          style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            if (e.dataTransfer.files?.length) {
-              onAddFilesAndOpenSend(e.dataTransfer.files);
-            }
-          }}
-        >
-          <div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 14,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 8,
-                    background: 'var(--md-sys-color-primary)',
-                    color: 'var(--md-sys-color-on-primary)',
-                    display: 'grid',
-                    placeItems: 'center',
-                  }}
-                >
-                  <MsIcon name="upload_file" size={22} />
-                </div>
-                <div>
-                  <span className="st-eyebrow" style={{ display: 'block' }}>
-                    Channel 01
-                  </span>
-                  <h2 className="st-headline-md">Send Files</h2>
-                </div>
-              </div>
-              <span className="st-pill-tag mono">ANY FORMAT</span>
-            </div>
-
-            <p style={{ margin: '0 0 18px', fontSize: '0.88rem', color: 'var(--md-sys-color-on-surface-variant)', lineHeight: 1.5 }}>
-              Broadcast photos, videos, documents, ZIPs, or folders to any discovered device on your
-              Wi-Fi without cloud intermediaries.
-            </p>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                if (e.target.files?.length) onAddFilesAndOpenSend(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <input
-              ref={folderInputRef}
-              type="file"
-              multiple
-              webkitdirectory=""
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                if (e.target.files?.length) onAddFilesAndOpenSend(e.target.files);
-                e.target.value = '';
-              }}
-            />
-
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => fileInputRef.current?.click()}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-              style={{
-                borderRadius: 12,
-                padding: '24px 16px',
-                textAlign: 'center',
-                cursor: 'pointer',
-                background: dragging
-                  ? 'var(--md-sys-color-surface-container-high)'
-                  : 'var(--md-sys-color-surface-container-low)',
-                border: dragging
-                  ? '1.5px dashed var(--md-sys-color-primary)'
-                  : '1px solid transparent',
-                transition: 'background-color 160ms ease',
-              }}
-            >
-              <div
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: '50%',
-                  background: 'var(--md-sys-color-surface-container-lowest)',
-                  margin: '0 auto 10px',
-                  display: 'grid',
-                  placeItems: 'center',
-                  boxShadow: 'var(--md-shadow-sm)',
-                }}
-              >
-                <MsIcon name="cloud_upload" size={23} />
-              </div>
-              <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>
-                Drop files or entire folders here
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--md-sys-color-outline)', marginTop: 3 }}>
-                or select items directly from your device
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <button
-              type="button"
-              className="st-btn st-btn-lg st-btn-primary"
-              style={{ flex: 1, minWidth: 180 }}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <MsIcon name="add_circle" size={18} />
-              <span>Select Files to Send</span>
-            </button>
-            <button
-              type="button"
-              className="st-btn st-btn-lg st-btn-tonal"
-              onClick={() => folderInputRef.current?.click()}
-            >
-              <MsIcon name="folder_open" size={18} />
-              <span>Select Folder</span>
-            </button>
-          </div>
-        </div>
-
+      {/* Receive Files Card */}
+      <section>
         {/* Channel 02: Receive Files */}
         <div
           className="st-card st-card-lg"
