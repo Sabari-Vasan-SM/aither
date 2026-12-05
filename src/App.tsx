@@ -53,10 +53,6 @@ export function App() {
             store.setSelectedPeerId(peerId);
             setActiveTab('send');
           }}
-          onAddFilesAndOpenSend={(files) => {
-            store.addFiles(files);
-            setActiveTab('send');
-          }}
           onToggleAccepting={(val) => void store.updateSettings({ acceptingTransfers: val })}
           onTogglePin={(val) => void store.updateSettings({ requirePin: val })}
           onRefreshPeers={() => void store.refreshPeers()}
