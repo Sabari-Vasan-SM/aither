@@ -3,6 +3,69 @@ import { MAX_MEMORY_BLOB_BYTES, sanitizeFilename, sanitizeMimeType } from '../ut
 import { IncrementalSha256 } from '../utils/sha256';
 
 const OPFS_ROOT_DIR = 'aither-transfers';
+const WRITE_BUFFER_BYTES = 2_097_152; // 2 MiB coalesced write batch
+
+/**
+ * Coalesces contiguous incoming chunks into 2 MiB blocks so OPFS / File System Access
+ * avoids a worker IPC or disk syscall on every WebRTC frame.
+ */
+function createBufferedWriter(
+  declaredSize: number,
+  initialOffset: number,
+  flushChunk: (offset: number, data: Uint8Array<ArrayBuffer>) => Promise<void>,
+) {
+  const staging = new Uint8Array(WRITE_BUFFER_BYTES);
+  const hasher = new IncrementalSha256();
+  let bufStartOffset = initialOffset;
+  let bufLen = 0;
+  let bytesWritten = initialOffset;
+  let hashedUpTo = initialOffset;
+
+  const flush = async (): Promise<void> => {
+    if (bufLen === 0) return;
+    const slice = staging.slice(0, bufLen);
+    const writeAt = bufStartOffset;
+    bufStartOffset += bufLen;
+    bufLen = 0;
+    await flushChunk(writeAt, slice);
+  };
+
+  return {
+    async write(offset: number, chunk: Uint8Array): Promise<void> {
+      if (offset + chunk.byteLength > declaredSize) {
+        throw new Error('Incoming chunk exceeds declared file size');
+      }
+      if (offset === hashedUpTo) {
+        hasher.update(chunk);
+        hashedUpTo += chunk.byteLength;
+      }
+
+      const isContiguous = offset === bufStartOffset + bufLen;
+      if (!isContiguous || bufLen + chunk.byteLength > WRITE_BUFFER_BYTES) {
+        await flush();
+        bufStartOffset = offset;
+      }
+
+      if (chunk.byteLength >= WRITE_BUFFER_BYTES) {
+        const copy = new Uint8Array(chunk.byteLength);
+        copy.set(chunk);
+        await flushChunk(offset, copy);
+        bufStartOffset = offset + chunk.byteLength;
+      } else {
+        staging.set(chunk, bufLen);
+        bufLen += chunk.byteLength;
+        if (bufLen >= WRITE_BUFFER_BYTES) {
+          await flush();
+        }
+      }
+
+      bytesWritten = Math.max(bytesWritten, offset + chunk.byteLength);
+    },
+    flush,
+    getBytesWritten: () => bytesWritten,
+    digestHex: () => hasher.digestHex(),
+  };
+}
 
 export interface FileSinkHandle {
   readonly storageKind: StorageBackendKind;
@@ -155,33 +218,26 @@ export async function createFileSink(params: {
     if (resumeOffset > 0) {
       await writable.seek(resumeOffset);
     }
-    const hasher = new IncrementalSha256();
-    let bytesWritten = resumeOffset;
+    const writer = createBufferedWriter(params.declaredSize, resumeOffset, async (offset, data) => {
+      await writable.write({ type: 'write', position: offset, data });
+    });
     let closed = false;
 
     return {
       storageKind: 'fs-access',
       async write(offset, chunk) {
         if (closed) throw new Error('Sink closed');
-        if (offset + chunk.byteLength > params.declaredSize) {
-          throw new Error('Incoming chunk exceeds declared file size');
-        }
-        const copy = new Uint8Array(chunk.byteLength);
-        copy.set(chunk);
-        await writable.write({ type: 'write', position: offset, data: copy });
-        if (offset === bytesWritten) {
-          hasher.update(copy);
-        }
-        bytesWritten = Math.max(bytesWritten, offset + chunk.byteLength);
+        await writer.write(offset, chunk);
       },
       async finalize() {
         if (!closed) {
           closed = true;
+          await writer.flush();
           await writable.close();
         }
         return {
-          bytesWritten,
-          sha256: resumeOffset === 0 ? hasher.digestHex() : '',
+          bytesWritten: writer.getBytesWritten(),
+          sha256: resumeOffset === 0 ? writer.digestHex() : '',
         };
       },
       async abort() {
@@ -202,8 +258,17 @@ export async function createFileSink(params: {
         fileName: safeName,
         resumeOffset,
       });
-      const hasher = new IncrementalSha256();
-      let bytesWritten = resumeOffset;
+      const writer = createBufferedWriter(params.declaredSize, resumeOffset, async (offset, data) => {
+        await opfsWorker.call(
+          {
+            type: 'write',
+            key,
+            offset,
+            buffer: data.buffer,
+          },
+          [data.buffer],
+        );
+      });
       let closed = false;
 
       return {
@@ -211,30 +276,14 @@ export async function createFileSink(params: {
         opfsFileName,
         async write(offset, chunk) {
           if (closed) throw new Error('Sink closed');
-          if (offset + chunk.byteLength > params.declaredSize) {
-            throw new Error('Incoming chunk exceeds declared file size');
-          }
-          const copy = new Uint8Array(chunk.byteLength);
-          copy.set(chunk);
-          if (offset === bytesWritten) {
-            hasher.update(copy);
-          }
-          await opfsWorker.call(
-            {
-              type: 'write',
-              key,
-              offset,
-              buffer: copy.buffer,
-            },
-            [copy.buffer],
-          );
-          bytesWritten = Math.max(bytesWritten, offset + chunk.byteLength);
+          await writer.write(offset, chunk);
         },
         async finalize() {
           if (closed) {
             throw new Error('Sink already finalized');
           }
           closed = true;
+          await writer.flush();
           const res = await opfsWorker.call({
             type: 'finish',
             key,
@@ -244,8 +293,8 @@ export async function createFileSink(params: {
           const file = res.file as File;
           const downloadUrl = URL.createObjectURL(file);
           return {
-            bytesWritten,
-            sha256: resumeOffset === 0 ? hasher.digestHex() : '',
+            bytesWritten: writer.getBytesWritten(),
+            sha256: resumeOffset === 0 ? writer.digestHex() : '',
             downloadUrl,
             opfsFileName,
           };

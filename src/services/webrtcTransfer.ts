@@ -24,9 +24,10 @@ import {
 import { IncrementalSha256 } from '../utils/sha256';
 import { checkStorageQuota, createFileSink, type FileSinkHandle } from './storageManager';
 
-const BUFFER_HIGH_WATER = 1_572_864; // 1.5 MiB
-const BUFFER_LOW_THRESHOLD = 524_288; // 512 KiB
-const DEFAULT_CHUNK_SIZE = 32_768; // 32 KiB (optimal across Chrome/Safari/Firefox SCTP)
+const BUFFER_HIGH_WATER = 4_194_304; // 4 MiB keeps LAN SCTP window saturated
+const BUFFER_LOW_THRESHOLD = 1_572_864; // 1.5 MiB
+const DEFAULT_CHUNK_SIZE = 131_072; // 128 KiB (clamped by negotiated sctp.maxMessageSize)
+const READ_BLOCK_SIZE = 2_097_152; // 2 MiB read-ahead block to avoid per-chunk Blob slicing
 const ICE_STUN_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -179,7 +180,7 @@ function waitForBufferDrain(channel: RTCDataChannel): Promise<void> {
       settled = true;
       cleanup();
       resolve();
-    }, 140);
+    }, 50);
 
     channel.addEventListener('bufferedamountlow', onLow);
     channel.addEventListener('close', onClose);
@@ -524,6 +525,7 @@ export class TransferController {
 
       const sctpMax = pc.sctp?.maxMessageSize ?? 65_536;
       const chunkSize = Math.min(DEFAULT_CHUNK_SIZE, Math.max(16_384, sctpMax - 128));
+      let totalTransferredBytes = state.files.reduce((sum, f) => sum + f.transferredBytes, 0);
 
       for (let i = 0; i < stagedFiles.length; i += 1) {
         if (cancelled) break;
@@ -535,14 +537,16 @@ export class TransferController {
         );
 
         fState.status = 'active';
+        totalTransferredBytes += startOffset - fState.transferredBytes;
         fState.transferredBytes = startOffset;
+        state.transferredBytes = totalTransferredBytes;
         emitUpdate();
 
         const hasher = verifyChecksums ? new IncrementalSha256() : null;
         if (hasher && startOffset > 0) {
           let hashPos = 0;
           while (hashPos < startOffset) {
-            const end = Math.min(startOffset, hashPos + 131_072);
+            const end = Math.min(startOffset, hashPos + READ_BLOCK_SIZE);
             const buf = await item.file.slice(hashPos, end).arrayBuffer();
             hasher.update(new Uint8Array(buf));
             hashPos = end;
@@ -552,49 +556,58 @@ export class TransferController {
         let offset = startOffset;
         while (offset < item.size) {
           if (cancelled) break;
-          if (paused) {
-            await new Promise<void>((res) => {
-              resumeResolver = res;
-            });
-            rollingStartAt = Date.now();
-            rollingBytes = 0;
-          }
-          if (cancelled) break;
 
-          if (dataChannel.bufferedAmount > BUFFER_HIGH_WATER) {
-            await waitForBufferDrain(dataChannel);
-          }
+          const blockEnd = Math.min(item.size, offset + READ_BLOCK_SIZE);
+          const blockBuf = await item.file.slice(offset, blockEnd).arrayBuffer();
+          const blockBytes = new Uint8Array(blockBuf);
+          if (hasher) hasher.update(blockBytes);
 
-          const end = Math.min(item.size, offset + chunkSize);
-          const sliceBuf = await item.file.slice(offset, end).arrayBuffer();
-          const payload = new Uint8Array(sliceBuf);
-          if (hasher) hasher.update(payload);
-
-          const frame = encodeDataFrame(i, offset, payload);
-          dataChannel.send(frame);
-
-          offset = end;
-          fState.transferredBytes = offset;
-          state.transferredBytes = state.files.reduce((sum, f) => sum + f.transferredBytes, 0);
-          rollingBytes += payload.byteLength;
-
-          const now = Date.now();
-          if (now - lastUiEmit >= 90) {
-            const elapsedSec = Math.max(0.1, (now - rollingStartAt) / 1000);
-            const instantSpeed = rollingBytes / elapsedSec;
-            state.speedBytesPerSec =
-              state.speedBytesPerSec > 0
-                ? state.speedBytesPerSec * 0.55 + instantSpeed * 0.45
-                : instantSpeed;
-            const remaining = Math.max(0, state.totalBytes - state.transferredBytes);
-            state.etaSeconds =
-              state.speedBytesPerSec > 0 ? remaining / state.speedBytesPerSec : null;
-            if (now - rollingStartAt > 2500) {
-              rollingStartAt = now;
+          let blockPos = 0;
+          while (blockPos < blockBytes.byteLength) {
+            if (cancelled) break;
+            if (paused) {
+              await new Promise<void>((res) => {
+                resumeResolver = res;
+              });
+              rollingStartAt = Date.now();
               rollingBytes = 0;
             }
-            lastUiEmit = now;
-            emitUpdate();
+            if (cancelled) break;
+
+            if (dataChannel.bufferedAmount > BUFFER_HIGH_WATER) {
+              await waitForBufferDrain(dataChannel);
+            }
+
+            const sliceLen = Math.min(chunkSize, blockBytes.byteLength - blockPos);
+            const payload = blockBytes.subarray(blockPos, blockPos + sliceLen);
+            const frame = encodeDataFrame(i, offset, payload);
+            dataChannel.send(frame);
+
+            blockPos += sliceLen;
+            offset += sliceLen;
+            fState.transferredBytes = offset;
+            totalTransferredBytes += sliceLen;
+            state.transferredBytes = totalTransferredBytes;
+            rollingBytes += sliceLen;
+
+            const now = Date.now();
+            if (now - lastUiEmit >= 90) {
+              const elapsedSec = Math.max(0.1, (now - rollingStartAt) / 1000);
+              const instantSpeed = rollingBytes / elapsedSec;
+              state.speedBytesPerSec =
+                state.speedBytesPerSec > 0
+                  ? state.speedBytesPerSec * 0.55 + instantSpeed * 0.45
+                  : instantSpeed;
+              const remaining = Math.max(0, state.totalBytes - state.transferredBytes);
+              state.etaSeconds =
+                state.speedBytesPerSec > 0 ? remaining / state.speedBytesPerSec : null;
+              if (now - rollingStartAt > 2500) {
+                rollingStartAt = now;
+                rollingBytes = 0;
+              }
+              lastUiEmit = now;
+              emitUpdate();
+            }
           }
         }
 
@@ -1201,12 +1214,11 @@ export class TransferController {
             fState.status = 'active';
             await sink.write(frame.byteOffset, frame.payload);
 
+            const prevBytes = fState.transferredBytes;
             const endOffset = frame.byteOffset + frame.payload.byteLength;
-            fState.transferredBytes = Math.max(fState.transferredBytes, endOffset);
-            activeTransfer.transferredBytes = activeTransfer.files.reduce(
-              (acc, f) => acc + f.transferredBytes,
-              0,
-            );
+            const nextBytes = Math.max(prevBytes, endOffset);
+            fState.transferredBytes = nextBytes;
+            activeTransfer.transferredBytes += nextBytes - prevBytes;
             rollingBytes += frame.payload.byteLength;
 
             const now = Date.now();
