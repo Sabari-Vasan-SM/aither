@@ -439,24 +439,36 @@ select {
   height: 64px;
   padding: 5px;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest) 68%, transparent);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 10%, rgba(255, 255, 255, 0.45));
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-lowest) 38%, transparent);
+  backdrop-filter: blur(36px) saturate(210%);
+  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 10%, rgba(255, 255, 255, 0.55));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.72),
     inset 0 -1px 0 rgba(0, 0, 0, 0.05),
     0 12px 32px rgba(15, 15, 20, 0.14),
     0 2px 8px rgba(15, 15, 20, 0.06);
+  transition:
+    max-width 280ms var(--md-ease-expressive),
+    height 280ms var(--md-ease-expressive),
+    padding 280ms var(--md-ease-expressive),
+    transform 280ms var(--md-ease-expressive);
+}
+
+.stitch-bottom-nav.is-shrunk {
+  height: 50px;
+  max-width: 292px;
+  padding: 4px;
+  transform: translateY(4px);
 }
 
 [data-theme='dark'] .stitch-bottom-nav {
-  background: color-mix(in srgb, var(--md-sys-color-surface-container) 62%, transparent);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container) 34%, transparent);
+  border-color: rgba(255, 255, 255, 0.18);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
     inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 14px 36px rgba(0, 0, 0, 0.55);
+    0 14px 36px rgba(0, 0, 0, 0.52);
 }
 
 @media (min-width: 768px) {
@@ -483,7 +495,14 @@ select {
     background-color 200ms var(--md-ease-expressive),
     color 180ms ease,
     box-shadow 200ms var(--md-ease-expressive),
+    gap 240ms var(--md-ease-expressive),
+    padding 240ms var(--md-ease-expressive),
     transform 140ms ease;
+}
+
+.stitch-bottom-nav.is-shrunk .stitch-bottom-tab {
+  gap: 0;
+  padding: 2px;
 }
 
 .stitch-bottom-tab:active {
@@ -493,17 +512,17 @@ select {
 .stitch-bottom-tab.active {
   color: var(--md-sys-color-primary);
   font-weight: 600;
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 9%, rgba(255, 255, 255, 0.55));
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 9%, rgba(255, 255, 255, 0.45));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 2px 8px rgba(15, 15, 20, 0.07);
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 2px 8px rgba(15, 15, 20, 0.08);
 }
 
 [data-theme='dark'] .stitch-bottom-tab.active {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 2px 10px rgba(0, 0, 0, 0.32);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 2px 10px rgba(0, 0, 0, 0.34);
 }
 
 .stitch-bottom-label {
@@ -511,6 +530,19 @@ select {
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.1;
+  max-height: 14px;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    max-height 220ms var(--md-ease-expressive),
+    opacity 180ms ease,
+    transform 220ms var(--md-ease-expressive);
+}
+
+.stitch-bottom-nav.is-shrunk .stitch-bottom-label {
+  max-height: 0;
+  opacity: 0;
+  transform: scale(0.85);
 }
 
 .stitch-bottom-tab.active .stitch-bottom-label {

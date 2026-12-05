@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NetworkStatus, PeerInfo } from '../types/protocol';
 import { MsIcon, QrCodeSvg, deviceMsIconName } from './MaterialComponents';
 
@@ -28,6 +28,44 @@ export function NavigationShell({
   children,
 }: NavigationShellProps) {
   const [showUrlQr, setShowUrlQr] = useState(false);
+  const [isNavShrunk, setIsNavShrunk] = useState(false);
+  const lastScrollYRef = useRef(0);
+
+  useEffect(() => {
+    setIsNavShrunk(false);
+    lastScrollYRef.current = typeof window !== 'undefined' ? window.scrollY : 0;
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    lastScrollYRef.current = window.scrollY;
+    let rafId = 0;
+
+    const handleScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const currentY = Math.max(0, window.scrollY);
+        const delta = currentY - lastScrollYRef.current;
+
+        if (currentY <= 16) {
+          setIsNavShrunk(false);
+        } else if (delta > 8 && currentY > 28) {
+          setIsNavShrunk(true);
+        } else if (delta < -8) {
+          setIsNavShrunk(false);
+        }
+
+        lastScrollYRef.current = currentY;
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   const desktopNavItems: Array<{ id: AppTab; label: string; badge?: number }> = [
     { id: 'home', label: 'Home' },
@@ -218,7 +256,10 @@ export function NavigationShell({
       </footer>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="stitch-bottom-nav" aria-label="Mobile navigation">
+      <nav
+        className={`stitch-bottom-nav ${isNavShrunk ? 'is-shrunk' : ''}`}
+        aria-label="Mobile navigation"
+      >
         {mobileNavItems.map((item) => (
           <button
             key={item.id}
