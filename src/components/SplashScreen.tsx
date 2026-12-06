@@ -61,6 +61,9 @@ export function SplashScreen({ ready, onDismiss }: SplashScreenProps) {
             <div className={`st-splash-progress-fill ${ready ? 'is-ready' : ''}`} />
           </div>
           <p className="st-splash-note">Local Wi-Fi · Zero Cloud</p>
+          <p className="st-splash-note" style={{ marginTop: 4, opacity: 0.85 }}>
+            Crafted by Sabarivasan
+          </p>
         </footer>
       </div>
     </div>
