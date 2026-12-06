@@ -30,6 +30,7 @@ import {
   generateFriendlyAlias,
   getOrCreatePeerId,
 } from '../utils/device';
+import { autoSaveReceivedTransfer, saveFileToDevice } from '../utils/deviceSave';
 import {
   deduplicateFilenames,
   MAX_FILES_PER_TRANSFER,
@@ -81,6 +82,7 @@ export function useAitherStore() {
     verifyChecksums: true,
   }));
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const autoSavedIdsRef = useRef<Set<string>>(new Set());
   const [appliedTheme, setAppliedTheme] = useState<'light' | 'dark'>(() =>
     resolveAppliedTheme('system'),
   );
@@ -222,7 +224,24 @@ export function useAitherStore() {
       const filtered = prev.filter((h) => h.transferId !== entry.transferId);
       return [entry, ...filtered].slice(0, 60);
     });
-  }, [upsertActiveTransfer]);
+
+    if (
+      finished.direction === 'receive' &&
+      finished.status === 'completed' &&
+      !autoSavedIdsRef.current.has(finished.transferId)
+    ) {
+      autoSavedIdsRef.current.add(finished.transferId);
+      const handoff = await autoSaveReceivedTransfer(finished);
+      if (handoff) {
+        upsertActiveTransfer({
+          ...finished,
+          downloadHandoff: handoff.status,
+          downloadMessage: handoff.message,
+        });
+        showToast(handoff.message);
+      }
+    }
+  }, [upsertActiveTransfer, showToast]);
 
   const enqueueIncomingOffer = useCallback(
     (
@@ -506,16 +525,22 @@ export function useAitherStore() {
     [incomingOffers],
   );
 
-  const downloadReceivedFile = useCallback((file: ActiveTransfer['files'][number]) => {
-    if (!file.downloadUrl) return;
-    const anchor = document.createElement('a');
-    anchor.href = file.downloadUrl;
-    anchor.download = file.name;
-    anchor.style.display = 'none';
-    document.body.appendChild(anchor);
-    anchor.click();
-    setTimeout(() => anchor.remove(), 1000);
-  }, []);
+  const downloadReceivedFile = useCallback(
+    async (file: ActiveTransfer['files'][number], transferId?: string) => {
+      const res = await saveFileToDevice(file, { userInitiated: true });
+      showToast(res.message);
+      if (transferId) {
+        setActiveTransfers((prev) =>
+          prev.map((t) =>
+            t.transferId === transferId
+              ? { ...t, downloadHandoff: res.status, downloadMessage: res.message }
+              : t,
+          ),
+        );
+      }
+    },
+    [showToast],
+  );
 
   const downloadBatchAsZip = useCallback(
     async (transfer: ActiveTransfer, onProgress?: (pct: number) => void) => {
@@ -539,6 +564,15 @@ export function useAitherStore() {
       }
       const safeName = `Aither_${transfer.peer.alias.replace(/[^a-z0-9_-]/gi, '_')}.zip`;
       await buildStreamingZipDownload(items, safeName, onProgress);
+      const message = `${safeName} handed off to Downloads.`;
+      showToast(message);
+      setActiveTransfers((prev) =>
+        prev.map((t) =>
+          t.transferId === transfer.transferId
+            ? { ...t, downloadHandoff: 'handed_off', downloadMessage: message }
+            : t,
+        ),
+      );
     },
     [showToast],
   );

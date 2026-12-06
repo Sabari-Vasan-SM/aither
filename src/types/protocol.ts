@@ -96,6 +96,8 @@ export interface ActiveTransfer {
   statusDetail?: string;
   errorMessage?: string;
   resumeOffsets?: number[];
+  downloadHandoff?: 'pending' | 'handed_off' | 'needs_user_action' | 'direct_disk';
+  downloadMessage?: string;
 }
 
 export interface IncomingTransferOffer {

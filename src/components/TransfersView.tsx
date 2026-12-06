@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PendingIncomingOffer } from '../state/useAitherStore';
 import type { ActiveTransfer, PeerInfo } from '../types/protocol';
+import { isIosBrowser } from '../utils/deviceSave';
 import { formatBytes, formatEta, formatSpeed } from '../utils/sanitize';
 import {
   ExpressiveProgressBar,
@@ -23,7 +24,7 @@ interface TransfersViewProps {
   onUnlockAndRetry: (transfer: ActiveTransfer) => void;
   onOpenDirectPair: () => void;
   onDismiss: (id: string) => void;
-  onDownloadFile: (file: ActiveTransfer['files'][number]) => void;
+  onDownloadFile: (file: ActiveTransfer['files'][number], transferId?: string) => void;
   onDownloadZip: (transfer: ActiveTransfer, onProgress?: (pct: number) => void) => Promise<void>;
   onGoToSend: () => void;
 }
@@ -355,11 +356,18 @@ export function TransfersView({
                     marginBottom: 24,
                   }}
                 >
-                  {/* 192px Radial Progress Ring */}
-                  <div style={{ position: 'relative', width: 192, height: 192, flexShrink: 0 }}>
+                  {/* Responsive Radial Progress Ring */}
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: 'min(192px, 44vw)',
+                      height: 'min(192px, 44vw)',
+                      flexShrink: 0,
+                    }}
+                  >
                     <svg
-                      width="192"
-                      height="192"
+                      width="100%"
+                      height="100%"
                       viewBox="0 0 160 160"
                       style={{ transform: 'rotate(-90deg)' }}
                     >
@@ -396,7 +404,7 @@ export function TransfersView({
                     >
                       <span
                         style={{
-                          fontSize: '2.75rem',
+                          fontSize: 'clamp(1.75rem, 6vw, 2.75rem)',
                           fontWeight: 700,
                           lineHeight: 1,
                           letterSpacing: '-0.03em',
@@ -500,6 +508,42 @@ export function TransfersView({
                                 </button>
                               </>
                             )}
+                          {focusedTransfer.direction === 'receive' &&
+                            focusedTransfer.status === 'completed' &&
+                            focusedTransfer.files.length === 1 &&
+                            (focusedTransfer.files[0]?.downloadUrl ||
+                              focusedTransfer.files[0]?.opfsFileName) && (
+                              <button
+                                type="button"
+                                className="st-btn st-btn-primary"
+                                onClick={() =>
+                                  onDownloadFile(
+                                    focusedTransfer.files[0]!,
+                                    focusedTransfer.transferId,
+                                  )
+                                }
+                              >
+                                <MsIcon name="download" size={16} />
+                                {isIosBrowser() ? 'Save to Files' : 'Save File'}
+                              </button>
+                            )}
+                          {focusedTransfer.direction === 'receive' &&
+                            focusedTransfer.status === 'completed' &&
+                            focusedTransfer.files.filter(
+                              (f) => f.downloadUrl || f.opfsFileName,
+                            ).length > 1 && (
+                              <button
+                                type="button"
+                                className="st-btn st-btn-primary"
+                                disabled={zipBusyId === focusedTransfer.transferId}
+                                onClick={() => void handleZip(focusedTransfer)}
+                              >
+                                <MsIcon name="folder_zip" size={16} />
+                                {zipBusyId === focusedTransfer.transferId
+                                  ? `Zipping ${zipProgress}%`
+                                  : 'Save All (ZIP)'}
+                              </button>
+                            )}
                           <button
                             type="button"
                             className="st-btn st-btn-tonal"
@@ -510,6 +554,41 @@ export function TransfersView({
                         </>
                       )}
                     </div>
+
+                    {focusedTransfer.direction === 'receive' &&
+                      focusedTransfer.status === 'completed' &&
+                      focusedTransfer.downloadMessage && (
+                        <div
+                          style={{
+                            marginTop: 12,
+                            padding: '10px 12px',
+                            borderRadius: 10,
+                            fontSize: '0.82rem',
+                            lineHeight: 1.45,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            background:
+                              focusedTransfer.downloadHandoff === 'needs_user_action'
+                                ? 'var(--md-sys-color-warning-container, var(--md-sys-color-surface-container-high))'
+                                : 'var(--md-sys-color-surface-container)',
+                            color:
+                              focusedTransfer.downloadHandoff === 'needs_user_action'
+                                ? 'var(--md-sys-color-on-warning-container, var(--md-sys-color-on-surface))'
+                                : 'var(--md-sys-color-on-surface)',
+                          }}
+                        >
+                          <MsIcon
+                            name={
+                              focusedTransfer.downloadHandoff === 'needs_user_action'
+                                ? 'touch_app'
+                                : 'check_circle'
+                            }
+                            size={17}
+                          />
+                          <span>{focusedTransfer.downloadMessage}</span>
+                        </div>
+                      )}
                   </div>
                 </div>
 
@@ -711,13 +790,16 @@ export function TransfersView({
 
                       {focusedTransfer.direction === 'receive' &&
                         activeFile.status === 'completed' &&
-                        activeFile.downloadUrl && (
+                        (activeFile.downloadUrl || activeFile.opfsFileName) && (
                           <button
                             type="button"
                             className="st-btn st-btn-sm st-btn-primary"
-                            onClick={() => onDownloadFile(activeFile)}
+                            onClick={() =>
+                              onDownloadFile(activeFile, focusedTransfer.transferId)
+                            }
                           >
-                            <MsIcon name="download" size={15} /> Save
+                            <MsIcon name="download" size={15} />{' '}
+                            {isIosBrowser() ? 'Save to Files' : 'Save'}
                           </button>
                         )}
                     </div>
@@ -823,13 +905,16 @@ export function TransfersView({
 
                         {focusedTransfer.direction === 'receive' &&
                         file.status === 'completed' &&
-                        file.downloadUrl ? (
+                        (file.downloadUrl || file.opfsFileName) ? (
                           <button
                             type="button"
                             className="st-btn st-btn-sm st-btn-primary"
-                            onClick={() => onDownloadFile(file)}
+                            onClick={() =>
+                              onDownloadFile(file, focusedTransfer.transferId)
+                            }
                           >
-                            <MsIcon name="download" size={14} /> Save
+                            <MsIcon name="download" size={14} />{' '}
+                            {isIosBrowser() ? 'Save to Files' : 'Save'}
                           </button>
                         ) : (
                           <span className="st-pill-tag" style={{ textTransform: 'capitalize' }}>

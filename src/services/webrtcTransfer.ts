@@ -187,6 +187,27 @@ function waitForBufferDrain(channel: RTCDataChannel): Promise<void> {
   });
 }
 
+function waitForChannelDrained(channel: RTCDataChannel, timeoutMs = 15_000): Promise<void> {
+  if (channel.bufferedAmount === 0 || channel.readyState !== 'open') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const check = () => {
+      if (
+        channel.bufferedAmount === 0 ||
+        channel.readyState !== 'open' ||
+        Date.now() - start >= timeoutMs
+      ) {
+        resolve();
+        return;
+      }
+      window.setTimeout(check, 20);
+    };
+    window.setTimeout(check, 10);
+  });
+}
+
 export type SignalKind = 'offer' | 'answer' | 'ice' | 'ice-batch' | 'ack';
 
 export class TransferController {
@@ -613,6 +634,11 @@ export class TransferController {
 
         if (cancelled) break;
 
+        // Wait for all SCTP data frames for this file to drain before sending FILE_COMPLETE
+        // on the separate controlChannel so receiver does not finalize prematurely.
+        await waitForChannelDrained(dataChannel);
+        if (cancelled) break;
+
         const sha256 = hasher ? hasher.digestHex() : '';
         fState.sha256 = sha256;
 
@@ -621,9 +647,9 @@ export class TransferController {
           window.setTimeout(() => {
             if (fileAckResolvers.has(i)) {
               fileAckResolvers.delete(i);
-              resolve(true);
+              resolve(false);
             }
-          }, 8000);
+          }, 20_000);
         });
 
         controlChannel.send(
@@ -638,6 +664,13 @@ export class TransferController {
 
         const verified = await ackPromise;
         fState.verified = verified;
+        if (!verified) {
+          fState.status = 'failed';
+          emitUpdate();
+          throw new Error(
+            `Integrity verification failed for ${item.sanitizedName} — receiver did not confirm complete write.`,
+          );
+        }
         fState.status = 'completed';
         fState.transferredBytes = item.size;
         state.transferredBytes = state.files.reduce((sum, f) => sum + f.transferredBytes, 0);
@@ -910,6 +943,36 @@ export class TransferController {
       sinks.clear();
     };
 
+    const enqueueWrite = (task: () => Promise<void>) => {
+      writeChain = writeChain.then(task).catch(async (err) => {
+        if (cancelled) return;
+        cancelled = true;
+        const message =
+          err instanceof Error ? err.message : 'Failed to write incoming file data';
+        if (activeTransfer) {
+          activeTransfer.status = 'failed';
+          activeTransfer.errorMessage = message;
+          activeTransfer.completedAt = Date.now();
+          emitUpdate();
+          onComplete({
+            ...activeTransfer,
+            files: activeTransfer.files.map((f) => ({ ...f })),
+          });
+        }
+        if (controlChannel?.readyState === 'open' && activeTransfer) {
+          controlChannel.send(
+            JSON.stringify({
+              type: 'TRANSFER_CANCEL',
+              transferId: activeTransfer.transferId,
+              reason: message,
+            } satisfies ControlMessage),
+          );
+        }
+        this.activeReceiveControls.delete(activeTransfer?.transferId ?? fallbackTransferId);
+        await abortAllSinks(true);
+      });
+    };
+
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
         if (
@@ -1122,7 +1185,27 @@ export class TransferController {
               },
             );
           } else if (msg.type === 'FILE_COMPLETE') {
-            writeChain = writeChain.then(async () => {
+            const waitUntilDataArrives = () =>
+              new Promise<void>((resolve) => {
+                const start = Date.now();
+                const poll = () => {
+                  const f = activeTransfer?.files[msg.fileIndex];
+                  if (
+                    cancelled ||
+                    !f ||
+                    f.transferredBytes >= msg.totalBytes ||
+                    Date.now() - start >= 15_000
+                  ) {
+                    resolve();
+                    return;
+                  }
+                  window.setTimeout(poll, 25);
+                };
+                poll();
+              });
+
+            enqueueWrite(async () => {
+              await waitUntilDataArrives();
               if (!activeTransfer || cancelled) return;
               const sink = sinks.get(msg.fileIndex);
               const fState = activeTransfer.files[msg.fileIndex];
@@ -1178,9 +1261,14 @@ export class TransferController {
             this.activeReceiveControls.delete(msg.transferId);
             await abortAllSinks(true);
           } else if (msg.type === 'TRANSFER_DONE') {
-            writeChain = writeChain.then(() => {
+            enqueueWrite(async () => {
               if (!activeTransfer || cancelled) return;
-              activeTransfer.status = 'completed';
+              const anyFailed = activeTransfer.files.some((f) => f.status === 'failed');
+              activeTransfer.status = anyFailed ? 'failed' : 'completed';
+              if (anyFailed) {
+                activeTransfer.errorMessage =
+                  'One or more files failed integrity verification.';
+              }
               activeTransfer.completedAt = Date.now();
               activeTransfer.etaSeconds = 0;
               const elapsed = Math.max(0.05, (activeTransfer.completedAt - activeTransfer.startedAt) / 1000);
@@ -1205,7 +1293,7 @@ export class TransferController {
             return;
           }
 
-          writeChain = writeChain.then(async () => {
+          enqueueWrite(async () => {
             if (!activeTransfer || cancelled) return;
             const sink = sinks.get(frame.fileIndex);
             const fState = activeTransfer.files[frame.fileIndex];
