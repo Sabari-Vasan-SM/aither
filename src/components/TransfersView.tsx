@@ -8,6 +8,7 @@ import {
   FileCategoryBadge,
   MsIcon,
   StatusPill,
+  TransferEmptyIllustrationSvg,
   deviceMsIconName,
 } from './MaterialComponents';
 
@@ -159,19 +160,9 @@ export function TransfersView({
       )}
 
       {!focusedTransfer ? (
-        <section className="st-card st-card-lg" style={{ textAlign: 'center', padding: '48px 24px' }}>
-          <div
-            style={{
-              width: 60,
-              height: 60,
-              borderRadius: '50%',
-              background: 'var(--md-sys-color-surface-container)',
-              margin: '0 auto 14px',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
-            <MsIcon name="swap_horiz" size={28} />
+        <section className="st-card st-card-lg" style={{ textAlign: 'center', padding: '36px 20px' }}>
+          <div style={{ marginBottom: 16 }}>
+            <TransferEmptyIllustrationSvg />
           </div>
           <h2 className="st-headline-md" style={{ marginBottom: 6 }}>
             No Active Transfers

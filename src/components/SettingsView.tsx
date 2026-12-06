@@ -7,7 +7,7 @@ import type {
   UserSettings,
 } from '../types/protocol';
 import { generateFriendlyAlias } from '../utils/device';
-import { MsIcon } from './MaterialComponents';
+import { MsIcon, SettingsNodeIllustrationSvg } from './MaterialComponents';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -63,14 +63,17 @@ export function SettingsView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div>
-        <span className="st-eyebrow" style={{ display: 'block', marginBottom: 4 }}>
-          Node Configuration · Local Persistence
-        </span>
-        <h1 className="st-display">Settings & Security</h1>
-        <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-          Manage how this browser identifies on Wi-Fi, configure receiver PIN protection, and inspect LAN diagnostics.
-        </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+          <span className="st-eyebrow" style={{ display: 'block', marginBottom: 4 }}>
+            Node Configuration · Local Persistence
+          </span>
+          <h1 className="st-display">Settings & Security</h1>
+          <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+            Manage how this browser identifies on Wi-Fi, configure receiver PIN protection, and inspect LAN diagnostics.
+          </p>
+        </div>
+        <SettingsNodeIllustrationSvg />
       </div>
 
       <div className="st-grid-2">

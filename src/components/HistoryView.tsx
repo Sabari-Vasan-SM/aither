@@ -3,6 +3,7 @@ import type { TransferHistoryEntry } from '../types/protocol';
 import { formatBytes, formatSpeed } from '../utils/sanitize';
 import {
   HistoryClockIllustrationSvg,
+  HistoryEmptyIllustrationSvg,
   MsIcon,
   StatusPill,
 } from './MaterialComponents';
@@ -276,19 +277,9 @@ export function HistoryView({
 
       {/* Chronological Feed */}
       {groups.length === 0 ? (
-        <section className="st-card" style={{ textAlign: 'center', padding: '40px 20px' }}>
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: '50%',
-              background: 'var(--md-sys-color-surface-container)',
-              margin: '0 auto 10px',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
-            <MsIcon name={history.length === 0 ? 'history' : 'search_off'} size={24} />
+        <section className="st-card" style={{ textAlign: 'center', padding: '32px 20px' }}>
+          <div style={{ marginBottom: 14 }}>
+            <HistoryEmptyIllustrationSvg />
           </div>
           <h3 className="st-headline-sm" style={{ marginBottom: 4 }}>
             {history.length === 0 ? 'No Transfers Recorded Yet' : 'No Matching Transfers'}
