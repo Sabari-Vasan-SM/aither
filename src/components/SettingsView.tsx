@@ -1,3 +1,4 @@
+import { Github, Globe, Linkedin } from 'lucide-react';
 import { useState } from 'react';
 import type {
   NetworkStatus,
@@ -374,6 +375,150 @@ export function SettingsView({
             </button>
           </div>
         )}
+      </section>
+
+      {/* Crafted by Sabarivasan */}
+      <section className="st-card">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginBottom: 16,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background: 'var(--md-sys-color-primary)',
+                color: 'var(--md-sys-color-on-primary)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MsIcon name="code" size={19} />
+            </div>
+            <div>
+              <h2 className="st-headline-sm">Crafted by Sabarivasan</h2>
+              <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Developed by Sabarivasan
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="st-grid-3">
+          <a
+            href="https://portfolio.sabari.me/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="st-subcard-hover"
+            style={{
+              textDecoration: 'none',
+              color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <Globe size={18} style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Portfolio</div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--md-sys-color-outline)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  portfolio.sabari.me
+                </div>
+              </div>
+            </div>
+            <MsIcon name="open_in_new" size={16} />
+          </a>
+
+          <a
+            href="https://github.com/Sabari-Vasan-SM"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="st-subcard-hover"
+            style={{
+              textDecoration: 'none',
+              color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <Github size={18} style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>GitHub</div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--md-sys-color-outline)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  @Sabari-Vasan-SM
+                </div>
+              </div>
+            </div>
+            <MsIcon name="open_in_new" size={16} />
+          </a>
+
+          <a
+            href="https://www.linkedin.com/in/sabarivasan-sm/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="st-subcard-hover"
+            style={{
+              textDecoration: 'none',
+              color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <Linkedin size={18} style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>LinkedIn</div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--md-sys-color-outline)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  in/sabarivasan-sm
+                </div>
+              </div>
+            </div>
+            <MsIcon name="open_in_new" size={16} />
+          </a>
+        </div>
       </section>
     </div>
   );
