@@ -99,7 +99,7 @@ export function App() {
           onUnlockAndRetry={(tx) => void store.unlockAndRetryTransfer(tx)}
           onOpenDirectPair={() => setShowDirectPair(true)}
           onDismiss={store.dismissTransfer}
-          onDownloadFile={store.downloadReceivedFile}
+          onDownloadFile={(file, transferId) => void store.downloadReceivedFile(file, transferId)}
           onDownloadZip={store.downloadBatchAsZip}
           onGoToSend={() => setActiveTab('send')}
         />

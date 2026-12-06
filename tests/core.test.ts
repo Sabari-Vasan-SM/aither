@@ -15,6 +15,13 @@ import {
   encodeMqttSubscribe,
   parseMqttPackets,
 } from '../src/services/mqttSignaling';
+import { createFileSink } from '../src/services/storageManager';
+import {
+  isAndroidBrowser,
+  isIosBrowser,
+  saveFileToDevice,
+} from '../src/utils/deviceSave';
+import { IncrementalSha256 } from '../src/utils/sha256';
 import { decodeDataFrame, encodeDataFrame } from '../src/utils/frameCodec';
 import {
   deduplicateFilenames,
@@ -278,6 +285,70 @@ describe('MQTT 3.1.1 over WebSocket binary codec', () => {
     if (packets[2]?.type === 'publish') {
       expect(packets[2].topic).toBe('aither/v2/room1/presence');
       expect(new TextDecoder().decode(packets[2].payload)).toBe('{"v":2,"iv":"abc","ct":"xyz"}');
+    }
+  });
+});
+
+describe('Mobile download handoff helpers', () => {
+  it('detects iOS (including iPadOS) and Android user agents accurately', () => {
+    expect(isIosBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5)).toBe(true);
+    expect(isIosBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe(true);
+    expect(isIosBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe(false);
+    expect(isAndroidBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/130.0.0.0 Mobile')).toBe(true);
+    expect(isAndroidBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toBe(false);
+  });
+
+  it('reports direct_disk handoff when file was written via File System Access API', async () => {
+    const res = await saveFileToDevice(
+      {
+        fileIndex: 0,
+        name: 'report.pdf',
+        size: 1024,
+        mimeType: 'application/pdf',
+        transferredBytes: 1024,
+        status: 'completed',
+      },
+      { userInitiated: false },
+    );
+    expect(res.status).toBe('direct_disk');
+    expect(res.message).toContain('report.pdf');
+  });
+
+  it('reassembles multi-chunk binary frames into a downloadable Blob with matching size & SHA-256', async () => {
+    const payload = new Uint8Array(300_000);
+    for (let i = 0; i < payload.length; i += 1) {
+      payload[i] = (i * 31) & 0xff;
+    }
+
+    const senderHash = new IncrementalSha256();
+    senderHash.update(payload);
+    const expectedSha = senderHash.digestHex();
+
+    const sink = await createFileSink({
+      transferId: 'tx-roundtrip-1',
+      fileIndex: 0,
+      sanitizedName: 'sample-video.mp4',
+      declaredSize: payload.byteLength,
+      mimeType: 'video/mp4',
+    });
+
+    const chunkSize = 131_072;
+    for (let offset = 0; offset < payload.byteLength; offset += chunkSize) {
+      const slice = payload.subarray(offset, Math.min(payload.byteLength, offset + chunkSize));
+      const frame = encodeDataFrame(0, offset, slice);
+      const decoded = decodeDataFrame(frame);
+      await sink.write(decoded.byteOffset, decoded.payload);
+    }
+
+    const finalized = await sink.finalize();
+    expect(finalized.bytesWritten).toBe(payload.byteLength);
+    expect(finalized.sha256).toBe(expectedSha);
+    expect(finalized.downloadUrl?.startsWith('blob:')).toBe(true);
+
+    if (finalized.downloadUrl) {
+      const downloadedBlob = await fetch(finalized.downloadUrl).then((r) => r.blob());
+      expect(downloadedBlob.size).toBe(payload.byteLength);
+      URL.revokeObjectURL(finalized.downloadUrl);
     }
   });
 });

@@ -340,12 +340,7 @@ export async function createFileSink(params: {
     },
     async finalize() {
       closed = true;
-      const parts: BlobPart[] = chunks.map((part) => {
-        const copy = new Uint8Array(part.byteLength);
-        copy.set(part);
-        return copy.buffer;
-      });
-      const blob = new Blob(parts, { type: safeMime });
+      const blob = new Blob(chunks as BlobPart[], { type: safeMime });
       const file = new File([blob], safeName, {
         type: safeMime,
         lastModified: Date.now(),
