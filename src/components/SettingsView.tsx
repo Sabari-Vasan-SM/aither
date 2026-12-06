@@ -1,3 +1,4 @@
+import { Github, Globe, Linkedin } from 'lucide-react';
 import { useState } from 'react';
 import type {
   NetworkStatus,
@@ -6,7 +7,7 @@ import type {
   UserSettings,
 } from '../types/protocol';
 import { generateFriendlyAlias } from '../utils/device';
-import { MsIcon } from './MaterialComponents';
+import { MsIcon, SettingsNodeIllustrationSvg } from './MaterialComponents';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -62,14 +63,17 @@ export function SettingsView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <div>
-        <span className="st-eyebrow" style={{ display: 'block', marginBottom: 4 }}>
-          Node Configuration · Local Persistence
-        </span>
-        <h1 className="st-display">Settings & Security</h1>
-        <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
-          Manage how this browser identifies on Wi-Fi, configure receiver PIN protection, and inspect LAN diagnostics.
-        </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+          <span className="st-eyebrow" style={{ display: 'block', marginBottom: 4 }}>
+            Node Configuration · Local Persistence
+          </span>
+          <h1 className="st-display">Settings & Security</h1>
+          <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+            Manage how this browser identifies on Wi-Fi, configure receiver PIN protection, and inspect LAN diagnostics.
+          </p>
+        </div>
+        <SettingsNodeIllustrationSvg />
       </div>
 
       <div className="st-grid-2">
@@ -92,7 +96,7 @@ export function SettingsView({
             >
               Device Alias
             </label>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <input
                 id="device-alias-input"
                 className="st-input"
@@ -121,16 +125,7 @@ export function SettingsView({
 
           <div>
             <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: 8 }}>Theme Mode</div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: 4,
-                padding: 4,
-                borderRadius: 8,
-                background: 'var(--md-sys-color-surface-container)',
-              }}
-            >
+            <div className="st-segmented-3">
               {themeOptions.map((opt) => (
                 <button
                   key={opt.id}
@@ -153,7 +148,7 @@ export function SettingsView({
             >
               Optional Wi-Fi Room Code
             </label>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <input
                 id="room-code-input"
                 className="st-input"
@@ -383,6 +378,150 @@ export function SettingsView({
             </button>
           </div>
         )}
+      </section>
+
+      {/* Crafted by Sabarivasan */}
+      <section className="st-card">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginBottom: 16,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background: 'var(--md-sys-color-primary)',
+                color: 'var(--md-sys-color-on-primary)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MsIcon name="code" size={19} />
+            </div>
+            <div>
+              <h2 className="st-headline-sm">Crafted by Sabarivasan</h2>
+              <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: 'var(--md-sys-color-on-surface-variant)' }}>
+                Developed by Sabarivasan
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="st-grid-3">
+          <a
+            href="https://portfolio.sabari.me/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="st-subcard-hover"
+            style={{
+              textDecoration: 'none',
+              color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <Globe size={18} style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Portfolio</div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--md-sys-color-outline)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  portfolio.sabari.me
+                </div>
+              </div>
+            </div>
+            <MsIcon name="open_in_new" size={16} />
+          </a>
+
+          <a
+            href="https://github.com/Sabari-Vasan-SM"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="st-subcard-hover"
+            style={{
+              textDecoration: 'none',
+              color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <Github size={18} style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>GitHub</div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--md-sys-color-outline)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  @Sabari-Vasan-SM
+                </div>
+              </div>
+            </div>
+            <MsIcon name="open_in_new" size={16} />
+          </a>
+
+          <a
+            href="https://www.linkedin.com/in/sabarivasan-sm/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="st-subcard-hover"
+            style={{
+              textDecoration: 'none',
+              color: 'inherit',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <Linkedin size={18} style={{ flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>LinkedIn</div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--md-sys-color-outline)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  in/sabarivasan-sm
+                </div>
+              </div>
+            </div>
+            <MsIcon name="open_in_new" size={16} />
+          </a>
+        </div>
       </section>
     </div>
   );

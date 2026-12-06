@@ -3,6 +3,7 @@ import type { TransferHistoryEntry } from '../types/protocol';
 import { formatBytes, formatSpeed } from '../utils/sanitize';
 import {
   HistoryClockIllustrationSvg,
+  HistoryEmptyIllustrationSvg,
   MsIcon,
   StatusPill,
 } from './MaterialComponents';
@@ -162,9 +163,9 @@ export function HistoryView({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))',
               gap: 12,
-              flex: '1 1 360px',
+              flex: '1 1 260px',
             }}
           >
             <div className="st-subcard">
@@ -276,19 +277,9 @@ export function HistoryView({
 
       {/* Chronological Feed */}
       {groups.length === 0 ? (
-        <section className="st-card" style={{ textAlign: 'center', padding: '40px 20px' }}>
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: '50%',
-              background: 'var(--md-sys-color-surface-container)',
-              margin: '0 auto 10px',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
-            <MsIcon name={history.length === 0 ? 'history' : 'search_off'} size={24} />
+        <section className="st-card" style={{ textAlign: 'center', padding: '32px 20px' }}>
+          <div style={{ marginBottom: 14 }}>
+            <HistoryEmptyIllustrationSvg />
           </div>
           <h3 className="st-headline-sm" style={{ marginBottom: 4 }}>
             {history.length === 0 ? 'No Transfers Recorded Yet' : 'No Matching Transfers'}
@@ -357,7 +348,7 @@ export function HistoryView({
                     gap: 14,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 200px' }}>
                     <div
                       style={{
                         width: 44,

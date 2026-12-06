@@ -6,7 +6,12 @@ import type {
   UserSettings,
 } from '../types/protocol';
 import { formatBytes, formatSpeed } from '../utils/sanitize';
-import { MsIcon, StatusPill, deviceMsIconName } from './MaterialComponents';
+import {
+  MsIcon,
+  PeerRadarEmptyIllustrationSvg,
+  StatusPill,
+  deviceMsIconName,
+} from './MaterialComponents';
 
 interface HomeViewProps {
   localPeer: PeerInfo;
@@ -68,7 +73,7 @@ export function HomeView({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
             gap: 28,
             alignItems: 'center',
           }}
@@ -436,10 +441,13 @@ export function HomeView({
             className="st-subcard"
             style={{
               textAlign: 'center',
-              padding: '32px 20px',
+              padding: '28px 20px',
               marginBottom: 18,
             }}
           >
+            <div style={{ marginBottom: 12 }}>
+              <PeerRadarEmptyIllustrationSvg />
+            </div>
             <div style={{ fontWeight: 600, fontSize: '0.98rem', marginBottom: 6 }}>
               No other browsers detected on this Wi-Fi yet
             </div>

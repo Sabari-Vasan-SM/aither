@@ -258,6 +258,294 @@ export function UploadIllustrationSvg() {
 }
 
 /**
+ * Monochrome Editorial Illustration: Two devices scanning Wi-Fi for nearby peers.
+ */
+export function PeerRadarEmptyIllustrationSvg() {
+  return (
+    <svg
+      width="220"
+      height="124"
+      viewBox="0 0 220 124"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ maxWidth: '100%', height: 'auto', display: 'block', margin: '0 auto' }}
+      aria-hidden="true"
+    >
+      {/* Ground line */}
+      <line
+        x1="22"
+        y1="104"
+        x2="198"
+        y2="104"
+        stroke="var(--md-sys-color-outline-variant)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Subtle foliage accent matching splash style */}
+      <path
+        d="M36 104C36 88 28 76 20 70M36 104C36 92 43 82 48 78"
+        stroke="var(--md-sys-color-outline)"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      {/* Left Laptop */}
+      <rect
+        x="48"
+        y="46"
+        width="56"
+        height="44"
+        rx="6"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2.2"
+      />
+      <rect x="54" y="52" width="44" height="30" rx="3" fill="var(--md-sys-color-surface-container)" />
+      <path
+        d="M40 96H112L107 104H45L40 96Z"
+        fill="var(--md-sys-color-surface-container-low)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      {/* Wi-Fi arcs */}
+      <path
+        d="M112 52C119 45 129 45 136 52M116 60C121 55 127 55 132 60"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <circle cx="124" cy="68" r="2.8" fill="var(--md-sys-color-primary)" />
+      {/* Right Smartphone */}
+      <rect
+        x="146"
+        y="38"
+        width="36"
+        height="66"
+        rx="7"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2.2"
+      />
+      <rect x="151" y="45" width="26" height="48" rx="3" fill="var(--md-sys-color-surface-container)" />
+      <line
+        x1="160"
+        y1="98"
+        x2="168"
+        y2="98"
+        stroke="var(--md-sys-color-outline)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Monochrome Editorial Illustration: Direct P2P folder handoff between laptop and phone.
+ */
+export function TransferEmptyIllustrationSvg() {
+  return (
+    <svg
+      width="240"
+      height="132"
+      viewBox="0 0 240 132"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ maxWidth: '100%', height: 'auto', display: 'block', margin: '0 auto' }}
+      aria-hidden="true"
+    >
+      <line
+        x1="20"
+        y1="112"
+        x2="220"
+        y2="112"
+        stroke="var(--md-sys-color-outline-variant)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Left Phone */}
+      <rect
+        x="34"
+        y="40"
+        width="42"
+        height="72"
+        rx="8"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2.2"
+      />
+      <rect x="40" y="48" width="30" height="52" rx="3" fill="var(--md-sys-color-surface-container)" />
+      {/* Right Laptop */}
+      <rect
+        x="138"
+        y="44"
+        width="64"
+        height="52"
+        rx="6"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2.2"
+      />
+      <rect x="144" y="50" width="52" height="38" rx="3" fill="var(--md-sys-color-surface-container)" />
+      <path
+        d="M128 104H212L206 112H134L128 104Z"
+        fill="var(--md-sys-color-surface-container-low)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      {/* Dashed link arc */}
+      <path
+        d="M78 62C94 42 120 42 136 62"
+        stroke="var(--md-sys-color-outline)"
+        strokeWidth="1.8"
+        strokeDasharray="4 4"
+        strokeLinecap="round"
+      />
+      {/* Flying Folder */}
+      <g transform="translate(88, 56)">
+        <path
+          d="M0 6C0 3.79086 1.79086 2 4 2H14L18 6H36C38.2091 6 40 7.79086 40 10V28C40 30.2091 38.2091 32 36 32H4C1.79086 32 0 30.2091 0 28V6Z"
+          fill="var(--md-sys-color-primary)"
+        />
+        <path
+          d="M15 17H25M25 17L21 13M25 17L21 21"
+          stroke="var(--md-sys-color-on-primary)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+      {/* Floating check badge */}
+      <circle
+        cx="196"
+        cy="34"
+        r="12"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2"
+      />
+      <path
+        d="M191 34L194.5 37.5L201 31"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Monochrome Editorial Illustration: Local verified audit ledger document.
+ */
+export function HistoryEmptyIllustrationSvg() {
+  return (
+    <svg
+      width="200"
+      height="120"
+      viewBox="0 0 200 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ maxWidth: '100%', height: 'auto', display: 'block', margin: '0 auto' }}
+      aria-hidden="true"
+    >
+      <line
+        x1="28"
+        y1="104"
+        x2="172"
+        y2="104"
+        stroke="var(--md-sys-color-outline-variant)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      {/* Back sheet */}
+      <rect
+        x="68"
+        y="22"
+        width="68"
+        height="82"
+        rx="8"
+        fill="var(--md-sys-color-surface-container)"
+        stroke="var(--md-sys-color-outline)"
+        strokeWidth="1.8"
+      />
+      {/* Front ledger sheet */}
+      <rect
+        x="58"
+        y="16"
+        width="68"
+        height="82"
+        rx="8"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2.2"
+      />
+      <line x1="72" y1="34" x2="110" y2="34" stroke="var(--md-sys-color-primary)" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="72" y1="48" x2="112" y2="48" stroke="var(--md-sys-color-outline)" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="72" y1="60" x2="102" y2="60" stroke="var(--md-sys-color-outline)" strokeWidth="2.2" strokeLinecap="round" />
+      {/* Verified seal */}
+      <circle cx="122" cy="76" r="14" fill="var(--md-sys-color-primary)" />
+      <path
+        d="M116.5 76L120.5 80L128 72"
+        stroke="var(--md-sys-color-on-primary)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Monochrome Editorial Illustration: Encrypted node & shield badge for Settings.
+ */
+export function SettingsNodeIllustrationSvg() {
+  return (
+    <svg
+      width="110"
+      height="72"
+      viewBox="0 0 110 72"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ maxWidth: '100%', height: 'auto', display: 'block', flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      <rect
+        x="10"
+        y="14"
+        width="54"
+        height="38"
+        rx="6"
+        fill="var(--md-sys-color-surface-container-lowest)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="2"
+      />
+      <rect x="15" y="19" width="44" height="26" rx="3" fill="var(--md-sys-color-surface-container)" />
+      <path
+        d="M4 58H70L66 64H8L4 58Z"
+        fill="var(--md-sys-color-surface-container-low)"
+        stroke="var(--md-sys-color-primary)"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      {/* Shield badge */}
+      <path
+        d="M84 18L98 23V35C98 44.5 91.8 52 84 55C76.2 52 70 44.5 70 35V23L84 18Z"
+        fill="var(--md-sys-color-primary)"
+      />
+      <path
+        d="M79 35.5L82.5 39L89.5 32"
+        stroke="var(--md-sys-color-on-primary)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
  * Stitch Monochrome Illustration 00: Local Activity Archive Clock + Speed bars + Check badge.
  */
 export function HistoryClockIllustrationSvg() {
@@ -313,8 +601,7 @@ export function QrCodeSvg({
     let active = true;
     void QRCode.toString(value, {
       type: 'svg',
-      width: size,
-      margin: 2,
+      margin: 1,
       color: {
         dark: '#000000',
         light: '#ffffff',
@@ -334,13 +621,9 @@ export function QrCodeSvg({
   if (!svgMarkup) {
     return (
       <div
+        className="st-qr-box"
         style={{
-          width: size,
-          height: size,
-          borderRadius: 12,
-          background: '#fff',
-          display: 'grid',
-          placeItems: 'center',
+          maxWidth: size,
           color: '#1c1b1f',
           fontSize: '0.8rem',
         }}
@@ -352,15 +635,8 @@ export function QrCodeSvg({
 
   return (
     <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 14,
-        overflow: 'hidden',
-        background: '#ffffff',
-        padding: 8,
-        border: '1px solid var(--md-sys-color-outline-variant)',
-      }}
+      className="st-qr-box"
+      style={{ maxWidth: size }}
       dangerouslySetInnerHTML={{ __html: svgMarkup }}
     />
   );

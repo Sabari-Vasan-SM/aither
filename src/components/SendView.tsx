@@ -5,6 +5,7 @@ import { formatBytes } from '../utils/sanitize';
 import {
   FileCategoryBadge,
   MsIcon,
+  PeerRadarEmptyIllustrationSvg,
   UploadIllustrationSvg,
   deviceMsIconName,
 } from './MaterialComponents';
@@ -623,8 +624,16 @@ export function SendView({
         {peers.length === 0 ? (
           <div
             className="st-card"
-            style={{ padding: 16, fontSize: '0.84rem', color: 'var(--md-sys-color-on-surface-variant)' }}
+            style={{
+              padding: '20px 16px',
+              textAlign: 'center',
+              fontSize: '0.84rem',
+              color: 'var(--md-sys-color-on-surface-variant)',
+            }}
           >
+            <div style={{ marginBottom: 10 }}>
+              <PeerRadarEmptyIllustrationSvg />
+            </div>
             No peers found yet — open this URL on another device on the same Wi-Fi, or click{' '}
             <strong>Direct QR Pair</strong> above.
           </div>
