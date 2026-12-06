@@ -92,7 +92,7 @@ export function SettingsView({
             >
               Device Alias
             </label>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <input
                 id="device-alias-input"
                 className="st-input"
@@ -121,16 +121,7 @@ export function SettingsView({
 
           <div>
             <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: 8 }}>Theme Mode</div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: 4,
-                padding: 4,
-                borderRadius: 8,
-                background: 'var(--md-sys-color-surface-container)',
-              }}
-            >
+            <div className="st-segmented-3">
               {themeOptions.map((opt) => (
                 <button
                   key={opt.id}
@@ -153,7 +144,7 @@ export function SettingsView({
             >
               Optional Wi-Fi Room Code
             </label>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <input
                 id="room-code-input"
                 className="st-input"

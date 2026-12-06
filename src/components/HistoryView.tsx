@@ -162,9 +162,9 @@ export function HistoryView({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(130px, 100%), 1fr))',
               gap: 12,
-              flex: '1 1 360px',
+              flex: '1 1 260px',
             }}
           >
             <div className="st-subcard">
@@ -357,7 +357,7 @@ export function HistoryView({
                     gap: 14,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 200px' }}>
                     <div
                       style={{
                         width: 44,

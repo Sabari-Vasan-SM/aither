@@ -110,17 +110,7 @@ export function DirectPairModal({
           </button>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 4,
-            padding: 4,
-            borderRadius: 8,
-            background: 'var(--md-sys-color-surface-container)',
-            marginBottom: 16,
-          }}
-        >
+        <div className="st-segmented-2" style={{ marginBottom: 16 }}>
           <button
             type="button"
             className={`stitch-nav-btn ${tab === 'create' ? 'active' : ''}`}

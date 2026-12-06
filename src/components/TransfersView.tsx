@@ -196,61 +196,75 @@ export function TransfersView({
         <>
           {/* Top Node Connectivity Ribbon (Stitch Active Transfer) */}
           <section className="st-card">
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 20,
-              }}
-            >
+            <div className="st-transfer-ribbon">
               {/* Local Node */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="st-transfer-node-local">
                 <div
                   style={{
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     borderRadius: 12,
                     background: 'var(--md-sys-color-surface-container)',
                     display: 'grid',
                     placeItems: 'center',
+                    flexShrink: 0,
                   }}
                 >
-                  <MsIcon name={deviceMsIconName(localPeer.deviceType)} size={24} />
+                  <MsIcon name={deviceMsIconName(localPeer.deviceType)} size={22} />
                 </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontWeight: 600 }}>{localPeer.alias}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        fontWeight: 600,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {localPeer.alias}
+                    </span>
                     <span className="st-pill-tag mono" style={{ fontSize: '0.64rem', padding: '2px 6px' }}>
                       YOU
                     </span>
                   </div>
-                  <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)' }}>
+                  <div
+                    className="mono"
+                    style={{
+                      fontSize: '0.72rem',
+                      color: 'var(--md-sys-color-outline)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {localPeer.os} · {localPeer.browser}
                   </div>
                 </div>
               </div>
 
               {/* P2P Pipeline Graphic */}
-              <div style={{ flex: '1 1 280px', maxWidth: 520 }}>
+              <div className="st-transfer-pipeline">
                 <div
                   className="mono"
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
+                    gap: 8,
                     fontSize: '0.72rem',
                     color: 'var(--md-sys-color-outline)',
                     marginBottom: 6,
                   }}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span className="stitch-brand-dot" />
-                    {focusedTransfer.status === 'transferring'
-                      ? 'Direct P2P Link Active'
-                      : focusedTransfer.status.replace('_', ' ')}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                    <span className="stitch-brand-dot" style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {focusedTransfer.status === 'transferring'
+                        ? 'Direct P2P Link Active'
+                        : focusedTransfer.status.replace('_', ' ')}
+                    </span>
                   </span>
-                  <span style={{ color: 'var(--md-sys-color-on-surface)', fontWeight: 600 }}>
+                  <span style={{ color: 'var(--md-sys-color-on-surface)', fontWeight: 600, flexShrink: 0 }}>
                     {formatSpeed(focusedTransfer.speedBytesPerSec)}
                   </span>
                 </div>
@@ -299,25 +313,44 @@ export function TransfersView({
               </div>
 
               {/* Remote Node */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontWeight: 600 }}>{focusedTransfer.peer.alias}</div>
-                  <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-sys-color-outline)' }}>
+              <div className="st-transfer-node-remote">
+                <div style={{ textAlign: 'right', minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontWeight: 600,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {focusedTransfer.peer.alias}
+                  </div>
+                  <div
+                    className="mono"
+                    style={{
+                      fontSize: '0.72rem',
+                      color: 'var(--md-sys-color-outline)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {focusedTransfer.peer.os} · {focusedTransfer.peer.browser}
                   </div>
                 </div>
                 <div
                   style={{
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     borderRadius: 12,
                     background: 'var(--md-sys-color-primary)',
                     color: 'var(--md-sys-color-on-primary)',
                     display: 'grid',
                     placeItems: 'center',
+                    flexShrink: 0,
                   }}
                 >
-                  <MsIcon name={deviceMsIconName(focusedTransfer.peer.deviceType)} size={24} />
+                  <MsIcon name={deviceMsIconName(focusedTransfer.peer.deviceType)} size={22} />
                 </div>
               </div>
             </div>
@@ -346,16 +379,7 @@ export function TransfersView({
                   </span>
                 </div>
 
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 32,
-                    marginBottom: 24,
-                  }}
-                >
+                <div className="st-transfer-hero-row">
                   {/* Responsive Radial Progress Ring */}
                   <div
                     style={{
@@ -419,7 +443,7 @@ export function TransfersView({
                   </div>
 
                   {/* Secondary Telemetry + Controls */}
-                  <div style={{ flex: '1 1 220px', maxWidth: 320 }}>
+                  <div className="st-transfer-hero-details">
                     <span className="st-eyebrow" style={{ display: 'block', marginBottom: 4 }}>
                       Time Estimation
                     </span>
@@ -445,7 +469,7 @@ export function TransfersView({
                           : 'Streaming directly over encrypted local WebRTC data channels with SHA-256 verification.'}
                     </p>
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <div className="st-transfer-hero-actions">
                       {focusedTransfer.direction === 'send' &&
                         focusedTransfer.status === 'transferring' && (
                           <button
@@ -594,7 +618,7 @@ export function TransfersView({
 
                 {/* 3 Telemetry Readouts */}
                 <div
-                  className="st-grid-3"
+                  className="st-telemetry-grid"
                   style={{
                     paddingTop: 18,
                     borderTop: '1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 50%, transparent)',
@@ -825,6 +849,8 @@ export function TransfersView({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
                         fontSize: '0.72rem',
                       }}
                     >
