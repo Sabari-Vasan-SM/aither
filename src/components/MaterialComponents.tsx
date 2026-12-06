@@ -313,8 +313,7 @@ export function QrCodeSvg({
     let active = true;
     void QRCode.toString(value, {
       type: 'svg',
-      width: size,
-      margin: 2,
+      margin: 1,
       color: {
         dark: '#000000',
         light: '#ffffff',
@@ -334,13 +333,9 @@ export function QrCodeSvg({
   if (!svgMarkup) {
     return (
       <div
+        className="st-qr-box"
         style={{
-          width: size,
-          height: size,
-          borderRadius: 12,
-          background: '#fff',
-          display: 'grid',
-          placeItems: 'center',
+          maxWidth: size,
           color: '#1c1b1f',
           fontSize: '0.8rem',
         }}
@@ -352,15 +347,8 @@ export function QrCodeSvg({
 
   return (
     <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 14,
-        overflow: 'hidden',
-        background: '#ffffff',
-        padding: 8,
-        border: '1px solid var(--md-sys-color-outline-variant)',
-      }}
+      className="st-qr-box"
+      style={{ maxWidth: size }}
       dangerouslySetInnerHTML={{ __html: svgMarkup }}
     />
   );
