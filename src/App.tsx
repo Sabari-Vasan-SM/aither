@@ -7,6 +7,7 @@ import { MsIcon } from './components/MaterialComponents';
 import { type AppTab, NavigationShell } from './components/NavigationShell';
 import { SendView } from './components/SendView';
 import { SettingsView } from './components/SettingsView';
+import { SplashScreen } from './components/SplashScreen';
 import { TransfersView } from './components/TransfersView';
 import { useAitherStore } from './state/useAitherStore';
 
@@ -14,6 +15,7 @@ export function App() {
   const store = useAitherStore();
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [showDirectPair, setShowDirectPair] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
 
   const liveTransferCount = store.activeTransfers.filter(
     (t) =>
@@ -26,7 +28,14 @@ export function App() {
   const currentOffer = store.incomingOffers[0] ?? null;
 
   return (
-    <NavigationShell
+    <>
+      {showSplash && (
+        <SplashScreen
+          ready={store.localPeer.publicKeyFingerprint !== '........'}
+          onDismiss={() => setShowSplash(false)}
+        />
+      )}
+      <NavigationShell
       activeTab={activeTab}
       onTabChange={setActiveTab}
       localPeer={store.localPeer}
@@ -175,6 +184,7 @@ export function App() {
         </div>
       )}
     </NavigationShell>
+    </>
   );
 }
 export default App;
